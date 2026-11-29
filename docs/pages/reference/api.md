@@ -85,7 +85,8 @@ Cx<'_, E>: screen(), now(), key() -> Option<KeyEvent>, detach(FnOnce() -> E), wa
   palette(Palette), words(Words), hints(Vec<Hint<'static>>),
   activity(Activity), activities([Activity]), forget(id), band(bool),
   run(id, label, process::Command), run_from(id, label, Command, command::Stream), stop(id),
-  pick(Pick), focus() -> Focus, typing() -> bool, epoch(), title(text), title_spans([(text, Style)]),
+  pick(Pick), focus() -> Focus, typing() -> bool, terminal_focused() -> bool, epoch(),
+  title(text), title_spans([(text, Style)]),
   layout(Layout), role(Option<name>), show(Fn(Item) -> bool), go_group(n), toast(Toast),
   open(Modal), alert(id, title, [Line]), modal(id) -> Option<&mut Modal>, close(id),
   takeover(Takeover), end_takeover(), gate(shut: bool), keys_now(keys::Now), toggle_sheet()
@@ -172,7 +173,7 @@ Words::new()                                               // every word empty u
 Term::enter(Modes) -> io::Result<Term>                     // restored on drop and on a UI-thread panic
 restore() -> bool                                          // any thread, once: true if it gave the terminal back
   terminal(), modes(), draw(FnOnce(&mut Frame)), mouse(bool)
-Modes::new()  .alternate(true) .paste(true) .mouse(false) .focus(false) .wheel_keys(false)
+Modes::new()  .alternate(true) .paste(true) .mouse(false) .focus(true) .wheel_keys(false)
 Selection::new()                                           // the shell's own, or an own loop's
   feed(MouseEvent) -> select::Fed, clear(), shown(), dragging(), range() -> Option<(Position, Position)>,
   take(&Buffer) -> Option<String>, text(&Buffer) -> String, paint(&mut Buffer, Style)
@@ -182,11 +183,13 @@ pub trait select::Clip { fn osc(&mut self, sequence: &str); fn command(&mut self
 select::System::new()                                      // stdout, and Tool::find() on the first copy
 select::Tool { program, args }  find(), pick(os, wayland, x11, Fn(&str) -> bool), bytes(text), spawn(text)
   Tool::PBCOPY, CLIP, WL_COPY, XCLIP, XSEL
-Pace, FRAME (8.333 ms), wait_until(now, dirty, &Pace, deadlines)
+Pace::default()  ready(now), next(now), drew(at), focus(bool), focused()   // focused until told otherwise
+FRAME (8.333 ms), UNFOCUSED_FRAME (33.333 ms), wait_until(now, dirty, &Pace, deadlines)
 pub enum Wake<E> { Input(Event), Lost(io::Error), Event(screen, E), Loaded(screen, generation, E), Activity(Activity),
   Command(screen, command::Report),                        // a command's lines and exit, from the shell's runner
   Stamped(epoch, screen, E),                               // a detach answer or a shell-made waker's event
-  Signal(number) }                                         // SIGHUP, SIGTERM or SIGINT while the loop runs: it quits
+  Signal(number),                                          // SIGHUP, SIGTERM or SIGINT while the loop runs: it quits
+  Suspend }                                                // SIGTSTP while the loop runs: stopped until continued
 Waker<E>: new(sender, screen), send(E) -> bool, screen();  listen(sender)   // the input thread
 
 Filter::new(label) .placeholder(..) .hint(..) .keys(list::Keys) .start_keys(..) .clear_keys(..) .input(Input)
@@ -226,7 +229,7 @@ confirm (`through_keys`), draws the header module's own layout (no `head`), show
 hourglass at once and drops it at once (`hourglass_timing`), shows the name
 and version wherever the footer fits them (`version_fit`), has no app slot,
 gate, takeover, modal, toast or top band until the app makes one, and turns
-on raw mode, the alternate screen and bracketed paste only.
+on raw mode, the alternate screen, bracketed paste and focus reporting only.
 
 `Phase`, `Turn`, `Wake`, `Words`, `Palette`, `Tone`, `Layout`, `Spot`, `Edge`,
 `Head`, `Row`, `Numbers`, `Focus`, `Item`, `layer::Event`, `Modes`, `Bench`, `Activity`,

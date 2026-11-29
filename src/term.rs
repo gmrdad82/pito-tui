@@ -49,7 +49,7 @@ impl Modes {
             alternate: true,
             paste: true,
             mouse: false,
-            focus: false,
+            focus: true,
             wheel_keys: false,
         }
     }
@@ -268,6 +268,17 @@ impl Term {
         drawn
     }
 
+    pub(crate) fn step_aside(&mut self, stop: impl FnOnce()) -> io::Result<()> {
+        let held = restore();
+        stop();
+        if !held {
+            return Ok(());
+        }
+        turn_on(self.modes)?;
+        let area = self.terminal.size()?;
+        self.terminal.resize(area.into())
+    }
+
     pub fn mouse(&mut self, on: bool) -> io::Result<()> {
         self.modes.mouse = on;
         let mut out = io::stdout().lock();
@@ -315,6 +326,22 @@ mod tests {
         assert_eq!(undo(&on, &mut again, || raw += 1), 0);
         assert!(again.is_empty());
         assert_eq!(raw, 1);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn focus_reporting_is_asked_for_unless_the_app_declines_and_is_given_back() {
+        assert!(Modes::new().focus);
+        assert!(Modes::new().mouse(true).focus);
+        assert!(!Modes::new().focus(false).focus);
+        let on = AtomicU8::new(RAW);
+        let mut out = Vec::new();
+        switch(&on, FOCUS, &mut out, true).unwrap();
+        assert_eq!(String::from_utf8(out).unwrap(), "\x1b[?1004h");
+        let mut back = Vec::new();
+        assert_eq!(undo(&on, &mut back, || {}), RAW | FOCUS);
+        let written = String::from_utf8(back).unwrap();
+        assert_eq!(written.matches("\x1b[?1004l").count(), 1, "{written:?}");
     }
 
     #[cfg(not(windows))]

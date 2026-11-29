@@ -23,6 +23,13 @@ pub enum Wake<E> {
     Command(usize, Report),
     Stamped(u64, usize, E),
     Signal(i32),
+    Suspend,
+}
+
+impl<E> Wake<E> {
+    pub(crate) fn turns_focus(&self) -> bool {
+        matches!(self, Wake::Input(Event::FocusGained | Event::FocusLost))
+    }
 }
 
 pub struct Waker<E> {

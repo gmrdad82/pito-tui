@@ -4,6 +4,13 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## v3.0.2 — 2026-11-29
+
+### Added
+
+- The shell paces by focus. It turns on the terminal's focus reporting, and while the terminal is unfocused an animating screen draws at most 30 frames a second instead of 120; regaining focus brings 120 back at once. A screen at rest draws nothing either way, a change of focus alone draws nothing, and a terminal that never reports focus counts as focused. `Cx::terminal_focused()` tells a screen which it is, and `Pace::focus(bool)` with `UNFOCUSED_FRAME` does the same for a loop of the app's own. `Modes::new()` now has `focus` on, and `.focus(false)` leaves reporting off and the loop at 120.
+- On Unix, a suspend (`SIGTSTP`) while the loop runs gives the terminal back, focus reporting included, before the app stops. On `SIGCONT` the shell takes the terminal again and repaints it. `Wake` gains `Suspend`.
+
 ## v3.0.1 — 2026-11-29
 
 ### Fixed

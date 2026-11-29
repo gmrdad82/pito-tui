@@ -2,18 +2,37 @@ use std::time::{Duration, Instant};
 
 pub const FRAME: Duration = Duration::from_nanos(8_333_333);
 
+pub const UNFOCUSED_FRAME: Duration = Duration::from_nanos(33_333_333);
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Pace {
     last: Option<Instant>,
+    unfocused: bool,
 }
 
 impl Pace {
+    pub fn focus(&mut self, focused: bool) {
+        self.unfocused = !focused;
+    }
+
+    pub fn focused(&self) -> bool {
+        !self.unfocused
+    }
+
+    fn gap(&self) -> Duration {
+        if self.unfocused {
+            UNFOCUSED_FRAME
+        } else {
+            FRAME
+        }
+    }
+
     pub fn ready(&self, now: Instant) -> bool {
-        self.last.is_none_or(|last| now >= last + FRAME)
+        self.last.is_none_or(|last| now >= last + self.gap())
     }
 
     pub fn next(&self, now: Instant) -> Instant {
-        self.last.map_or(now, |last| (last + FRAME).max(now))
+        self.last.map_or(now, |last| (last + self.gap()).max(now))
     }
 
     pub fn drew(&mut self, at: Instant) {
@@ -155,6 +174,91 @@ mod tests {
         let pace = Pace::default();
         assert_eq!(wait_until(now, false, &pace, &[]), None);
         assert_eq!(wait_until(now, false, &pace, &[None]), None);
+    }
+
+    fn gaps(pace: &mut Pace, start: Instant, dirty: bool) -> Vec<Duration> {
+        let end = start + Duration::from_secs(1);
+        let mut frames = Vec::new();
+        let mut now = start;
+        while now < end {
+            if frames.is_empty() || dirty {
+                assert!(pace.ready(now));
+                pace.drew(now);
+                frames.push(now);
+            }
+            match wait_until(now, dirty, pace, &[None]) {
+                Some(at) => now = at,
+                None => break,
+            }
+        }
+        frames.windows(2).map(|pair| pair[1] - pair[0]).collect()
+    }
+
+    #[test]
+    fn focused_frames_are_8_3_ms_apart_and_unfocused_ones_33_3_ms_apart() {
+        let start = Instant::now();
+        let mut focused = Pace::default();
+        assert!(focused.focused(), "a pace nobody told is focused");
+        let apart = gaps(&mut focused, start, true);
+        assert_eq!(apart, [Duration::from_nanos(8_333_333); 120]);
+
+        let mut unfocused = Pace::default();
+        unfocused.focus(false);
+        assert!(!unfocused.focused());
+        let apart = gaps(&mut unfocused, start, true);
+        assert_eq!(apart, [Duration::from_nanos(33_333_333); 30]);
+    }
+
+    #[test]
+    fn at_rest_neither_pace_asks_for_another_frame() {
+        let start = Instant::now();
+        for focused in [true, false] {
+            let mut pace = Pace::default();
+            pace.focus(focused);
+            assert!(gaps(&mut pace, start, false).is_empty(), "{focused}");
+            for later in [Duration::ZERO, UNFOCUSED_FRAME, Duration::from_secs(60)] {
+                assert_eq!(wait_until(start + later, false, &pace, &[None]), None);
+            }
+            let due = start + Duration::from_millis(5);
+            assert_eq!(
+                wait_until(start, false, &pace, &[Some(due)]),
+                Some(due),
+                "a deadline at rest is not held back to a frame"
+            );
+        }
+    }
+
+    #[test]
+    fn losing_and_regaining_focus_moves_the_next_frame_both_ways() {
+        let start = Instant::now();
+        let mut pace = Pace::default();
+        pace.drew(start);
+        let now = start + Duration::from_millis(5);
+        assert_eq!(wait_until(now, true, &pace, &[]), Some(start + FRAME));
+
+        pace.focus(false);
+        assert_eq!(
+            wait_until(now, true, &pace, &[]),
+            Some(start + UNFOCUSED_FRAME)
+        );
+        assert!(!pace.ready(start + FRAME));
+        assert!(!pace.ready(start + UNFOCUSED_FRAME - Duration::from_nanos(1)));
+        assert!(pace.ready(start + UNFOCUSED_FRAME));
+
+        pace.focus(true);
+        assert_eq!(wait_until(now, true, &pace, &[]), Some(start + FRAME));
+        let late = start + Duration::from_millis(20);
+        assert!(
+            pace.ready(late),
+            "focus back, the held frame is due at once"
+        );
+        assert_eq!(pace.next(late), late);
+    }
+
+    #[test]
+    fn an_unfocused_frame_is_one_thirtieth_of_a_second_rounded_down() {
+        assert!(UNFOCUSED_FRAME * 30 <= Duration::from_secs(1));
+        assert!(UNFOCUSED_FRAME * 31 > Duration::from_secs(1));
     }
 
     #[test]

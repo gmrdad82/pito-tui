@@ -495,3 +495,68 @@ fn a_title_a_screen_sends_replaces_the_one_the_builder_set() {
     assert!(text.contains("Weekly report"), "{text}");
     assert!(!text.contains("Inbox"), "{text}");
 }
+
+struct Asks {
+    heard: Rc<RefCell<Vec<(&'static str, bool)>>>,
+}
+
+impl Asks {
+    fn ask(&self, from: &'static str, cx: &Cx<'_, u32>) {
+        self.heard.borrow_mut().push((from, cx.terminal_focused()));
+    }
+}
+
+impl Screen<u32> for Asks {
+    fn draw(&mut self, _frame: &mut Frame, _area: Rect, _palette: &Palette) {}
+
+    fn start(&mut self, cx: &mut Cx<'_, u32>) {
+        self.ask("start", cx);
+    }
+
+    fn key(&mut self, _key: KeyEvent, cx: &mut Cx<'_, u32>) {
+        self.ask("key", cx);
+    }
+
+    fn event(&mut self, _event: u32, cx: &mut Cx<'_, u32>) {
+        self.ask("event", cx);
+    }
+}
+
+#[test]
+fn a_screen_and_a_key_hook_can_ask_whether_the_terminal_is_focused() {
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let hooked = Rc::clone(&heard);
+    let mut tui = base()
+        .on_key(move |_, cx| {
+            hooked.borrow_mut().push(("hook", cx.terminal_focused()));
+            false
+        })
+        .screen(
+            Section::new("Main"),
+            Asks {
+                heard: Rc::clone(&heard),
+            },
+        );
+    tui.start();
+    tui.key(ch('a'));
+    assert_eq!(
+        heard.take(),
+        [("start", true), ("hook", true), ("key", true)],
+        "a terminal that never said anything is focused"
+    );
+    for (input, focused) in [
+        (Event::FocusLost, false),
+        (Event::FocusLost, false),
+        (Event::FocusGained, true),
+        (Event::FocusLost, false),
+    ] {
+        assert_eq!(tui.handle(Wake::Input(input)), Flow::Stay);
+        assert!(heard.borrow().is_empty(), "no screen is told by itself");
+        tui.key(ch('a'));
+        tui.event(0, 1);
+        assert_eq!(
+            heard.take(),
+            [("hook", focused), ("key", focused), ("event", focused)]
+        );
+    }
+}

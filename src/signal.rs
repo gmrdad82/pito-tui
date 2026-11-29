@@ -23,6 +23,14 @@ pub(crate) fn die(signal: i32) -> ! {
     imp::die(signal)
 }
 
+pub(crate) fn suspends(signal: i32) -> bool {
+    imp::suspends(signal)
+}
+
+pub(crate) fn stop() {
+    imp::stop()
+}
+
 #[cfg(unix)]
 mod imp {
     use std::process;
@@ -30,7 +38,7 @@ mod imp {
     use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
     use std::thread;
 
-    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM, SIGTSTP};
     use signal_hook::iterator::Signals;
     use signal_hook::{flag, low_level};
 
@@ -57,7 +65,8 @@ mod imp {
             flag::register_conditional_default(signal, Arc::clone(&idle)).ok()?;
             flag::register_usize(signal, Arc::clone(&caught), signal as usize).ok()?;
         }
-        let mut signals = Signals::new(ENDS).ok()?;
+        flag::register_conditional_default(SIGTSTP, Arc::clone(&idle)).ok()?;
+        let mut signals = Signals::new(ENDS.into_iter().chain([SIGTSTP])).ok()?;
         thread::spawn(move || {
             for signal in signals.forever() {
                 if let Some(watch) = watch()
@@ -103,6 +112,14 @@ mod imp {
         let _ = low_level::emulate_default_handler(signal);
         process::exit(128 + signal)
     }
+
+    pub(super) fn suspends(signal: i32) -> bool {
+        signal == SIGTSTP
+    }
+
+    pub(super) fn stop() {
+        let _ = low_level::emulate_default_handler(SIGTSTP);
+    }
 }
 
 #[cfg(not(unix))]
@@ -118,4 +135,10 @@ mod imp {
     pub(super) fn die(signal: i32) -> ! {
         std::process::exit(128 + signal)
     }
+
+    pub(super) fn suspends(_signal: i32) -> bool {
+        false
+    }
+
+    pub(super) fn stop() {}
 }

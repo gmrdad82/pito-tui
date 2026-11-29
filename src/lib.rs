@@ -43,7 +43,7 @@ pub use layer::{Choice, Field, Modal, Takeover, Toast};
 pub use layout::{Edge, GAP, Layout, PAD, SIDE, Spot, TOP};
 pub use log::Log;
 pub use model::Item;
-pub use pace::{FRAME, Pace, wait_until};
+pub use pace::{FRAME, Pace, UNFOCUSED_FRAME, wait_until};
 pub use palette::{Palette, Tone};
 pub use pick::Pick;
 pub use screen::{Band, Cx, Job, Phase, Screen};

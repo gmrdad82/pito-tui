@@ -11,7 +11,7 @@ description: >
 
 pito-tui is a Rust library (MIT) that gives a terminal app its shell: the header,
 footer, hourglass and list, the terminal guard and panic restore, a paced 120 fps
-loop, key routing with the double ctrl+c quit guard, generation-tracked loads, an
+loop (30 while the terminal is unfocused, `Cx::terminal_focused()` says which), key routing with the double ctrl+c quit guard, generation-tracked loads, an
 activity band and screen, a palette from one accent, and headless dumps and benches.
 An app supplies screens, words and data; the shell draws and runs them.
 

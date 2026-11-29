@@ -281,6 +281,7 @@ pub struct Cx<'a, E> {
     pub(crate) key: Option<KeyEvent>,
     pub(crate) focus: Focus,
     pub(crate) typing: bool,
+    pub(crate) terminal_focused: bool,
     pub(crate) out: &'a mut Outbox<E>,
 }
 
@@ -303,6 +304,10 @@ impl<E: Send + 'static> Cx<'_, E> {
 
     pub fn typing(&self) -> bool {
         self.typing
+    }
+
+    pub fn terminal_focused(&self) -> bool {
+        self.terminal_focused
     }
 
     pub fn detach(&mut self, work: impl FnOnce() -> E + Send + 'static) {

@@ -37,13 +37,13 @@ With Rust installed, the same lines work on Linux, macOS and Windows:
 ```sh
 cargo new hello
 cd hello
-cargo add pito-tui --git https://github.com/gmrdad82/pito-tui --tag v3.0.1
+cargo add pito-tui --git https://github.com/gmrdad82/pito-tui --tag v3.0.2
 ```
 
 or by hand in `Cargo.toml`:
 
 ```toml
-pito-tui = { git = "https://github.com/gmrdad82/pito-tui", tag = "v3.0.1" }
+pito-tui = { git = "https://github.com/gmrdad82/pito-tui", tag = "v3.0.2" }
 ```
 
 That one line brings ratatui 0.30 and crossterm 0.29, reachable as
@@ -115,8 +115,9 @@ and `--mono` the monochrome palette.
 
 ![Frame time of the demo's four screens at 120x34 and 200x60 cells, 0.070 to 0.314 ms each, against the 8.333 ms budget of one frame at 120 fps](docs/images/frames-bars.png)
 
-The loop draws at most one frame every 8.333 ms (120 fps), batches every wake
-that came in since, and draws nothing while nothing changes. Each frame is a
+The loop draws at most one frame every 8.333 ms (120 fps), or every 33.333 ms
+(30 fps) while the terminal is unfocused, batches every wake that came in
+since, and draws nothing while nothing changes. Each frame is a
 synchronized update, so the terminal never shows half of one. Drawing reads
 the loop's moment, never the clock or the input, so a frame costs only the
 drawing:
@@ -254,9 +255,10 @@ $ cargo run --release --example demo -- --dump 72x14 --keys "tab"
 
 ### A terminal that is always given back
 
-`Term` turns on raw mode, the alternate screen and bracketed paste, remembers
-each one, and turns exactly those off again on quit, on an error, on a hangup
-or termination signal, and on a panic, before the panic message prints.
+`Term` turns on raw mode, the alternate screen, bracketed paste and focus
+reporting, remembers each one, and turns exactly those off again on quit, on
+an error, on a hangup or termination signal, on a suspend, and on a panic,
+before the panic message prints.
 On the alternate screen (not on Windows) it also asks the terminal for key
 event types and turns off its alternate scroll, so the wheel sends no arrows
 where the terminal honours that, and in kitty the wheel's arrow
@@ -348,11 +350,11 @@ and draw-time charts.
 - **A 120 fps paced loop that never blocks the UI thread.** An input thread
   and the app's workers wake one channel; the loop drains every wake in a
   batch, redraws only when something changed, no more often than every
-  8.3 ms, and otherwise sleeps until the next wake or deadline (the quit
-  notice running out, a screen's own deadline, the next frame of an
-  activity's spinner). Every frame is a
-  synchronized update, so the terminal never shows half of one. Idle, it
-  draws nothing.
+  8.3 ms (every 33.3 ms while the terminal is unfocused;
+  `Cx::terminal_focused()` says which), and otherwise sleeps until the next
+  wake or deadline (the quit notice running out, a screen's own deadline, the
+  next frame of an activity's spinner). Every frame is a synchronized update,
+  so the terminal never shows half of one. Idle, it draws nothing.
 - **Keys in a fixed order:** a key release is ignored; then the quit guard
   (a double `ctrl+c`, asking first while work runs, with the app's words);
   then a takeover, which hears only its cancel keys; then the open `?`
@@ -371,11 +373,12 @@ and draw-time charts.
   then the app's own keys (`on_key`); then the screen. `Cx::key` tells a
   callback which key led to it, so `back` knows `esc` from `q`.
 - **A terminal that is always given back.** `Term` turns on raw mode, the
-  alternate screen and bracketed paste (mouse capture and focus events only
+  alternate screen, bracketed paste and focus reporting (mouse capture only
   when the app asks), remembers each one it turned on, and turns exactly
   those off again on quit, on an error, on a hangup or a termination
-  signal while the loop runs, and on a panic on the UI thread, before the
-  panic message prints. On the alternate screen (not on Windows) it pushes
+  signal while the loop runs, on a suspend (`SIGTSTP`, taking them again on
+  `SIGCONT`), and on a panic on the UI thread, before the panic message
+  prints. On the alternate screen (not on Windows) it pushes
   the keyboard event-type flags and turns off alternate scroll, so the wheel
   sends no arrows where the terminal honours that, in kitty the wheel's arrow
   pairs are dropped, and the wheel doesn't move a list like arrow keys; real
@@ -761,7 +764,8 @@ Cx<'_, E>: screen(), now(), key() -> Option<KeyEvent>, detach(FnOnce() -> E), wa
   palette(Palette), words(Words), hints(Vec<Hint<'static>>),
   activity(Activity), activities([Activity]), forget(id), band(bool),
   run(id, label, process::Command), run_from(id, label, Command, command::Stream), stop(id),
-  pick(Pick), focus() -> Focus, typing() -> bool, epoch(), title(text), title_spans([(text, Style)]),
+  pick(Pick), focus() -> Focus, typing() -> bool, terminal_focused() -> bool, epoch(),
+  title(text), title_spans([(text, Style)]),
   layout(Layout), role(Option<name>), show(Fn(Item) -> bool), go_group(n), toast(Toast),
   open(Modal), alert(id, title, [Line]), modal(id) -> Option<&mut Modal>, close(id),
   takeover(Takeover), end_takeover(), gate(shut: bool), keys_now(keys::Now), toggle_sheet()
@@ -848,7 +852,7 @@ Words::new()                                               // every word empty u
 Term::enter(Modes) -> io::Result<Term>                     // restored on drop and on a UI-thread panic
 restore() -> bool                                          // any thread, once: true if it gave the terminal back
   terminal(), modes(), draw(FnOnce(&mut Frame)), mouse(bool)
-Modes::new()  .alternate(true) .paste(true) .mouse(false) .focus(false) .wheel_keys(false)
+Modes::new()  .alternate(true) .paste(true) .mouse(false) .focus(true) .wheel_keys(false)
 Selection::new()                                           // the shell's own, or an own loop's
   feed(MouseEvent) -> select::Fed, clear(), shown(), dragging(), range() -> Option<(Position, Position)>,
   take(&Buffer) -> Option<String>, text(&Buffer) -> String, paint(&mut Buffer, Style)
@@ -858,11 +862,13 @@ pub trait select::Clip { fn osc(&mut self, sequence: &str); fn command(&mut self
 select::System::new()                                      // stdout, and Tool::find() on the first copy
 select::Tool { program, args }  find(), pick(os, wayland, x11, Fn(&str) -> bool), bytes(text), spawn(text)
   Tool::PBCOPY, CLIP, WL_COPY, XCLIP, XSEL
-Pace, FRAME (8.333 ms), wait_until(now, dirty, &Pace, deadlines)
+Pace::default()  ready(now), next(now), drew(at), focus(bool), focused()   // focused until told otherwise
+FRAME (8.333 ms), UNFOCUSED_FRAME (33.333 ms), wait_until(now, dirty, &Pace, deadlines)
 pub enum Wake<E> { Input(Event), Lost(io::Error), Event(screen, E), Loaded(screen, generation, E), Activity(Activity),
   Command(screen, command::Report),                        // a command's lines and exit, from the shell's runner
   Stamped(epoch, screen, E),                               // a detach answer or a shell-made waker's event
-  Signal(number) }                                         // SIGHUP, SIGTERM or SIGINT while the loop runs: it quits
+  Signal(number),                                          // SIGHUP, SIGTERM or SIGINT while the loop runs: it quits
+  Suspend }                                                // SIGTSTP while the loop runs: stopped until continued
 Waker<E>: new(sender, screen), send(E) -> bool, screen();  listen(sender)   // the input thread
 
 Filter::new(label) .placeholder(..) .hint(..) .keys(list::Keys) .start_keys(..) .clear_keys(..) .input(Input)
@@ -901,7 +907,7 @@ confirm (`through_keys`), draws the header module's own layout (no `head`), show
 hourglass at once and drops it at once (`hourglass_timing`), shows the name
 and version wherever the footer fits them (`version_fit`), has no app slot,
 gate, takeover, modal, toast or top band until the app makes one, and turns
-on raw mode, the alternate screen and bracketed paste only.
+on raw mode, the alternate screen, bracketed paste and focus reporting only.
 
 `Phase`, `Turn`, `Wake`, `Words`, `Palette`, `Tone`, `Layout`, `Spot`, `Edge`,
 `Head`, `Row`, `Numbers`, `Focus`, `Item`, `layer::Event`, `Modes`, `Bench`, `Activity`,
@@ -2390,7 +2396,7 @@ shell deletes that glue; the app's screens and data stay as they are.
 |---|---|
 | `ratatui::init` and `ratatui::restore`, bracketed-paste and mouse toggles, panic hooks that restore the terminal | `Tui::run` (or `Term::enter` for a loop of its own) |
 | An input thread feeding a channel, an enum with an input arm, `recv_timeout` | `listen` and `Wake<E>`, inside `run` |
-| A frame pacer, a dirty flag, deadlines, draining a batch of wakes | `run`: `Pace` at 120 fps, synchronized updates, `deadline` and `animating` per screen |
+| A frame pacer, a dirty flag, deadlines, draining a batch of wakes | `run`: `Pace` at 120 fps (30 while unfocused), synchronized updates, `deadline` and `animating` per screen |
 | Polls on a timer, slow reads timed out, a clock threaded into drawing | `Screen::deadline` and `tick`, `Screen::moment`, `Tui::advance` headless |
 | Code that hands the app's asks to threads and routes their answers back | `Screen::load` (tracked by generation) and `Cx::detach` (one-off work) |
 | Key routing: release, quit guard, confirm, input, help, nav | `Tui::key`, in that order |

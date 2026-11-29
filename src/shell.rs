@@ -141,6 +141,7 @@ pub struct Tui<E> {
     pub(crate) out: Outbox<E>,
     pub(crate) inbox: Receiver<Wake<E>>,
     pub(crate) moment: Instant,
+    pace: Pace,
     modes: Modes,
     pub(crate) header_look: Option<HeaderLook>,
     pub(crate) footer_look: Option<FooterLook>,
@@ -223,6 +224,7 @@ impl<E: Send + 'static> Tui<E> {
             out: Outbox::new(sender),
             inbox,
             moment: Instant::now(),
+            pace: Pace::default(),
             modes: Modes::new(),
             header_look: None,
             footer_look: None,
@@ -1071,6 +1073,7 @@ impl<E: Send + 'static> Tui<E> {
                 key: self.pressed,
                 focus: self.focus,
                 typing,
+                terminal_focused: self.pace.focused(),
                 out: &mut self.out,
             };
             let taken = hook(key, &mut cx);
@@ -1235,6 +1238,8 @@ impl<E: Send + 'static> Tui<E> {
             Wake::Input(Event::Key(key)) => self.key(key),
             Wake::Input(Event::Paste(text)) => self.paste(&text),
             Wake::Input(Event::Mouse(mouse)) => self.mouse(mouse),
+            Wake::Input(Event::FocusGained) => self.terminal_focus(true),
+            Wake::Input(Event::FocusLost) => self.terminal_focus(false),
             Wake::Event(screen, event) => self.event(screen, event),
             Wake::Stamped(stamp, screen, event) if stamp == self.out.stamp() => {
                 self.event(screen, event)
@@ -1254,6 +1259,11 @@ impl<E: Send + 'static> Tui<E> {
             Flow::Quit => Flow::Quit,
             Flow::Stay => self.pending(),
         }
+    }
+
+    fn terminal_focus(&mut self, focused: bool) -> Flow {
+        self.pace.focus(focused);
+        Flow::Stay
     }
 
     fn heard(&mut self, screen: usize, report: Report) -> Flow {
@@ -1387,6 +1397,7 @@ impl<E: Send + 'static> Tui<E> {
             key: self.pressed,
             focus: self.focus,
             typing,
+            terminal_focused: self.pace.focused(),
             out: &mut self.out,
         };
         Some(work(slot.screen.as_mut(), &mut cx))
@@ -1645,9 +1656,13 @@ impl<E: Send + 'static> Tui<E> {
     }
 
     pub(crate) fn tick(&mut self) -> Instant {
-        self.moment = Instant::now();
-        self.quit.tick(self.moment);
-        self.moment
+        self.tick_at(Instant::now())
+    }
+
+    fn tick_at(&mut self, now: Instant) -> Instant {
+        self.moment = now;
+        self.quit.tick(now);
+        now
     }
 
     fn due(&self, slot: &Slot<E>) -> Option<Instant> {
@@ -1730,7 +1745,12 @@ impl<E: Send + 'static> Tui<E> {
     pub fn run_in(&mut self, term: &mut Term) -> io::Result<()> {
         let sender = self.out.sender.clone();
         let live = signal::live(move |signal| {
-            let _ = sender.send(Wake::Signal(signal));
+            let wake = if signal::suspends(signal) {
+                Wake::Suspend
+            } else {
+                Wake::Signal(signal)
+            };
+            let _ = sender.send(wake);
         });
         let ran = self.serve(term);
         self.end();
@@ -1741,48 +1761,44 @@ impl<E: Send + 'static> Tui<E> {
         ran
     }
 
-    fn serve(&mut self, term: &mut Term) -> io::Result<()> {
-        self.tick();
+    fn serve(&mut self, stage: &mut impl Stage<E>) -> io::Result<()> {
+        self.tick_at(stage.now());
         if self.start() == Flow::Quit {
             return Ok(());
         }
         self.pump();
-        let mut pace = Pace::default();
+        self.pace = Pace::default();
         let mut dirty = true;
         loop {
-            let moment = self.tick();
-            if dirty && pace.ready(moment) {
+            let moment = self.tick_at(stage.now());
+            if dirty && self.pace.ready(moment) {
                 let began = Instant::now();
-                term.draw(|frame| self.draw(frame))?;
-                pace.drew(moment);
+                stage.paint(self)?;
+                self.pace.drew(moment);
                 dirty = self.deliver();
                 if let Some(after) = self.after.as_mut() {
                     after(began.elapsed());
                 }
             }
-            let moment = self.tick();
+            let moment = self.tick_at(stage.now());
             dirty = dirty || self.animating();
-            let until = wait_until(moment, dirty, &pace, &self.deadlines());
-            let first = match until {
-                Some(at) => match self
-                    .inbox
-                    .recv_timeout(at.saturating_duration_since(moment))
-                {
-                    Ok(wake) => Some(wake),
-                    Err(RecvTimeoutError::Timeout) => None,
-                    Err(RecvTimeoutError::Disconnected) => return Ok(()),
-                },
-                None => match self.inbox.recv() {
-                    Ok(wake) => Some(wake),
-                    Err(_) => return Ok(()),
-                },
+            let until = wait_until(moment, dirty, &self.pace, &self.deadlines());
+            let first = match stage.wait(&self.inbox, moment, until) {
+                Ok(wake) => Some(wake),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
             };
-            dirty = true;
+            let mut stirred = first.is_none();
             let mut next = first;
             while let Some(wake) = next {
-                self.tick();
+                self.tick_at(stage.now());
+                stirred |= !wake.turns_focus();
                 match wake {
                     Wake::Lost(error) => return Err(error),
+                    Wake::Suspend => {
+                        stage.suspend()?;
+                        self.pace = Pace::default();
+                    }
                     wake => {
                         if self.handle(wake) == Flow::Quit {
                             return Ok(());
@@ -1791,15 +1807,59 @@ impl<E: Send + 'static> Tui<E> {
                 }
                 next = self.inbox.try_recv().ok();
             }
-            self.tick();
-            if self.ticks() == Some(Flow::Quit) {
+            self.tick_at(stage.now());
+            let ticked = self.ticks();
+            if ticked == Some(Flow::Quit) {
                 return Ok(());
             }
+            let reached = until.is_some_and(|at| at <= self.moment);
+            dirty |= stirred || reached || ticked.is_some();
             self.pump();
             for text in std::mem::take(&mut self.out.copies) {
                 copy::copy(&text);
             }
         }
+    }
+}
+
+trait Stage<E> {
+    fn now(&mut self) -> Instant;
+
+    fn paint(&mut self, tui: &mut Tui<E>) -> io::Result<()>;
+
+    fn wait(
+        &mut self,
+        inbox: &Receiver<Wake<E>>,
+        now: Instant,
+        until: Option<Instant>,
+    ) -> Result<Wake<E>, RecvTimeoutError>;
+
+    fn suspend(&mut self) -> io::Result<()>;
+}
+
+impl<E: Send + 'static> Stage<E> for Term {
+    fn now(&mut self) -> Instant {
+        Instant::now()
+    }
+
+    fn paint(&mut self, tui: &mut Tui<E>) -> io::Result<()> {
+        self.draw(|frame| tui.draw(frame))
+    }
+
+    fn wait(
+        &mut self,
+        inbox: &Receiver<Wake<E>>,
+        now: Instant,
+        until: Option<Instant>,
+    ) -> Result<Wake<E>, RecvTimeoutError> {
+        match until {
+            Some(at) => inbox.recv_timeout(at.saturating_duration_since(now)),
+            None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        }
+    }
+
+    fn suspend(&mut self) -> io::Result<()> {
+        self.step_aside(signal::stop)
     }
 }
 
@@ -1811,14 +1871,18 @@ fn lone(section: Section) -> Nav {
 mod tests {
     use std::process::Command;
 
+    use std::collections::VecDeque;
+
     use crossterm::event::{KeyCode, KeyModifiers};
-    use ratatui::Frame;
+    use ratatui::backend::TestBackend;
     use ratatui::widgets::Paragraph;
+    use ratatui::{Frame, Terminal};
 
     use super::*;
     use crate::command::Stream;
     use crate::copy::COPY_MAX;
     use crate::layer::Takeover;
+    use crate::pace::{FRAME, UNFOCUSED_FRAME};
 
     type Act = fn(&mut Cx<'_, u32>) -> bool;
 
@@ -1831,6 +1895,7 @@ mod tests {
         on: Vec<(char, Act)>,
         sources: &'static [&'static str],
         serves: bool,
+        moving: bool,
     }
 
     impl Probe {
@@ -1865,6 +1930,11 @@ mod tests {
             self.serves = true;
             self
         }
+
+        fn moving(mut self) -> Self {
+            self.moving = true;
+            self
+        }
     }
 
     impl Screen<u32> for Probe {
@@ -1882,6 +1952,10 @@ mod tests {
 
         fn deadline(&self) -> Option<Instant> {
             self.due
+        }
+
+        fn animating(&self) -> bool {
+            self.moving
         }
 
         fn sources(&self) -> &[&str] {
@@ -2294,5 +2368,210 @@ mod tests {
         assert_eq!(order(&tui), ["one", "board", "app2"]);
         assert_eq!(tui.board, Some(1));
         assert!(tui.board().is_some());
+    }
+
+    struct Rehearsal {
+        start: Instant,
+        end: Instant,
+        now: Instant,
+        script: VecDeque<(Instant, Wake<u32>)>,
+        screen: Terminal<TestBackend>,
+        frames: Vec<Duration>,
+        suspended: Vec<Duration>,
+        waits: usize,
+    }
+
+    impl Rehearsal {
+        fn play(
+            tui: &mut Tui<u32>,
+            lasting: Duration,
+            script: impl IntoIterator<Item = (Duration, Wake<u32>)>,
+        ) -> Self {
+            let start = tui.moment;
+            let mut stage = Rehearsal {
+                start,
+                end: start + lasting,
+                now: start,
+                script: script
+                    .into_iter()
+                    .map(|(at, wake)| (start + at, wake))
+                    .collect(),
+                screen: Terminal::new(TestBackend::new(60, 16)).unwrap(),
+                frames: Vec::new(),
+                suspended: Vec::new(),
+                waits: 0,
+            };
+            tui.serve(&mut stage).unwrap();
+            assert!(stage.script.is_empty(), "every scripted wake was heard");
+            stage
+        }
+
+        fn apart(&self) -> Vec<Duration> {
+            self.frames
+                .windows(2)
+                .map(|pair| pair[1] - pair[0])
+                .collect()
+        }
+    }
+
+    impl Stage<u32> for Rehearsal {
+        fn now(&mut self) -> Instant {
+            self.now
+        }
+
+        fn paint(&mut self, tui: &mut Tui<u32>) -> io::Result<()> {
+            self.screen.draw(|frame| tui.draw(frame)).unwrap();
+            self.frames.push(self.now - self.start);
+            Ok(())
+        }
+
+        fn wait(
+            &mut self,
+            _inbox: &Receiver<Wake<u32>>,
+            now: Instant,
+            until: Option<Instant>,
+        ) -> Result<Wake<u32>, RecvTimeoutError> {
+            assert_eq!(now, self.now);
+            self.waits += 1;
+            assert!(self.waits < 1000, "the loop spins instead of resting");
+            if let Some((at, _)) = self.script.front()
+                && until.is_none_or(|until| *at <= until)
+            {
+                self.now = self.now.max(*at);
+                let (_, wake) = self.script.pop_front().unwrap();
+                return Ok(wake);
+            }
+            match until {
+                Some(at) if at < self.end => {
+                    self.now = self.now.max(at);
+                    Err(RecvTimeoutError::Timeout)
+                }
+                _ => Err(RecvTimeoutError::Disconnected),
+            }
+        }
+
+        fn suspend(&mut self) -> io::Result<()> {
+            self.suspended.push(self.now - self.start);
+            Ok(())
+        }
+    }
+
+    fn lost() -> Wake<u32> {
+        Wake::Input(Event::FocusLost)
+    }
+
+    fn gained() -> Wake<u32> {
+        Wake::Input(Event::FocusGained)
+    }
+
+    fn animated() -> Tui<u32> {
+        base().screen("Main", Probe::new("main").moving())
+    }
+
+    #[test]
+    fn with_no_focus_events_an_animating_screen_draws_every_8_3_ms() {
+        let stage = Rehearsal::play(&mut animated(), ms(1000), []);
+        assert_eq!(stage.frames.len(), 121);
+        assert_eq!(stage.apart(), [FRAME; 120]);
+        assert_eq!(FRAME, Duration::from_nanos(8_333_333));
+    }
+
+    #[test]
+    fn focus_lost_slows_the_loop_to_33_3_ms_and_focus_gained_brings_8_3_ms_back() {
+        let mut tui = animated();
+        let stage = Rehearsal::play(&mut tui, ms(350), [(ms(100), lost()), (ms(250), gained())]);
+        let held = ms(250) - (FRAME * 12 + UNFOCUSED_FRAME * 4);
+        let mut expected = vec![FRAME; 12];
+        expected.extend([UNFOCUSED_FRAME; 4]);
+        expected.push(held);
+        expected.extend([FRAME; 12]);
+        assert_eq!(stage.apart(), expected);
+        assert_eq!(UNFOCUSED_FRAME, Duration::from_nanos(33_333_333));
+        assert_eq!(
+            stage.frames[17],
+            ms(250),
+            "the frame due since the focus came back is drawn at once"
+        );
+    }
+
+    #[test]
+    fn an_unfocused_screen_draws_at_most_30_frames_a_second_whatever_wakes_it() {
+        let mut tui = animated();
+        let mut script = vec![(Duration::ZERO, lost())];
+        script.extend((1..200).map(|step| (ms(step * 5), Wake::Event(0, 1))));
+        let stage = Rehearsal::play(&mut tui, ms(1000), script);
+        assert_eq!(stage.frames.len(), 31);
+        assert_eq!(stage.apart(), [UNFOCUSED_FRAME; 30]);
+        assert_eq!(seen(&tui, "main").len(), 200, "every event was still heard");
+    }
+
+    #[test]
+    fn a_resting_screen_draws_once_and_not_again_for_a_focus_change() {
+        let mut tui = base().screen("Main", Probe::new("main"));
+        let stage = Rehearsal::play(
+            &mut tui,
+            ms(60_000),
+            [(ms(100), lost()), (ms(200), gained()), (ms(300), lost())],
+        );
+        assert_eq!(stage.frames, [Duration::ZERO]);
+        assert!(!tui.pace.focused());
+
+        let mut tui = base().screen("Main", Probe::new("main"));
+        let stage = Rehearsal::play(
+            &mut tui,
+            ms(60_000),
+            [(ms(100), lost()), (ms(400), Wake::Event(0, 1))],
+        );
+        assert_eq!(stage.frames, [Duration::ZERO, ms(400)]);
+    }
+
+    #[test]
+    fn a_deadline_that_lands_with_a_focus_change_is_still_drawn() {
+        let mut tui = base()
+            .quit_window(ms(1000))
+            .screen("Main", Probe::new("main"));
+        tui.key(ctrl_c());
+        let stage = Rehearsal::play(&mut tui, ms(5000), [(ms(1000), lost())]);
+        assert_eq!(stage.frames, [Duration::ZERO, ms(1000)]);
+        assert!(!tui.quit.armed());
+
+        let mut tui = base().screen("Main", Probe::new("main"));
+        tui.toasts.push((tui.moment + ms(700), Toast::new("saved")));
+        let stage = Rehearsal::play(&mut tui, ms(5000), [(ms(700), gained())]);
+        assert_eq!(stage.frames, [Duration::ZERO, ms(700)]);
+        assert!(tui.toasts.is_empty());
+    }
+
+    #[test]
+    fn a_resume_repaints_and_counts_as_focused_again() {
+        let mut tui = base().screen("Main", Probe::new("main"));
+        let stage = Rehearsal::play(
+            &mut tui,
+            ms(5000),
+            [(ms(100), lost()), (ms(900), Wake::Suspend)],
+        );
+        assert_eq!(stage.suspended, [ms(900)]);
+        assert_eq!(stage.frames, [Duration::ZERO, ms(900)]);
+        assert!(tui.pace.focused());
+
+        let mut tui = animated();
+        let stage = Rehearsal::play(
+            &mut tui,
+            ms(200),
+            [(ms(20), lost()), (ms(150), Wake::Suspend)],
+        );
+        let resumed = stage.frames.iter().position(|at| *at == ms(150)).unwrap();
+        let after = &stage.apart()[resumed..];
+        assert_eq!(after, [FRAME; 6]);
+        assert!(stage.apart()[..resumed - 1].contains(&UNFOCUSED_FRAME));
+    }
+
+    #[test]
+    fn a_run_starts_focused_whatever_was_heard_before_it() {
+        let mut tui = animated();
+        assert_eq!(tui.handle(lost()), Flow::Stay);
+        assert!(!tui.pace.focused());
+        let stage = Rehearsal::play(&mut tui, ms(100), []);
+        assert_eq!(stage.apart(), [FRAME; 12]);
     }
 }

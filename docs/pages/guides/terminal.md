@@ -7,8 +7,8 @@ sidebar:
 
 ## What the shell turns on, and off again
 
-`Tui::run` enters the terminal through `Term`: raw mode, the alternate screen
-and bracketed paste, plus mouse capture and focus events only when the app
+`Tui::run` enters the terminal through `Term`: raw mode, the alternate screen,
+bracketed paste and focus reporting, plus mouse capture only when the app
 asks with `Tui::modes(Modes::new().mouse(true))`; with mouse capture on, a
 drag selects and copies text through the shell instead of the terminal
 ([Select and copy text](../selection/)). `Term` remembers each one it turned
@@ -21,7 +21,11 @@ on, and turns exactly those off again:
   quit does, without asking: every command the shell started gets stopped,
   the terminal is given back, and then the process ends by that same signal,
   as it would have without the shell. Before the loop and after it, those
-  signals keep their default action.
+  signals keep their default action;
+- on Unix, on a suspend (`SIGTSTP`) while the loop runs. The app stops once
+  the terminal is given back; on `SIGCONT` the shell turns the same modes on
+  again, repaints the whole screen and counts the terminal as focused. In raw
+  mode `ctrl+z` is an ordinary key, so it suspends nothing by itself.
 
 A panic on a worker thread leaves the running app alone.
 
@@ -67,9 +71,17 @@ and the app's workers wake one channel; otherwise the loop sleeps until the
 next wake or deadline. Each frame is a synchronized update, so the terminal
 never shows half of one.
 
+While the terminal is unfocused the loop draws at most one frame every
+33.333 ms (30 fps), and regaining focus brings 120 back at once. A change of
+focus by itself draws nothing, and a terminal that never reports focus counts
+as focused. `Cx::terminal_focused()` tells a callback which it is.
+`Modes::new().focus(false)` leaves focus reporting off, and the loop then
+stays at 120. Inside tmux, the reports arrive with `focus-events` on.
+
 An app that keeps its own loop uses the same parts: `Term::enter(Modes)`,
 `listen(sender)` for the input thread, `Waker` for its workers, `Pace` and
-`wait_until(now, dirty, &pace, deadlines)` for the pacing, and
+`wait_until(now, dirty, &pace, deadlines)` for the pacing (`pace.focus(false)`
+on `Event::FocusLost` and `pace.focus(true)` on `Event::FocusGained`), and
 `Tui::run_in(&mut term)` to run the shell inside a terminal it already
 holds. It reads input through `listen`, never `crossterm::event::read()`
 directly: under the keyboard flags kitty also reports key releases and
