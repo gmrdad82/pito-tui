@@ -73,14 +73,24 @@ impl<'a> Stat<'a> {
             kept,
             self.style.add_modifier(Modifier::BOLD),
         );
-        let foot = fitting(self.foot, inner.saturating_sub(4));
-        let cells = text::cells(foot);
-        if !foot.is_empty() && cells + 4 <= usize::from(area.width) {
-            let x = area.right() - 2 - cells as u16 - 1;
-            let bottom = area.bottom() - 1;
+        let bottom = area.bottom() - 1;
+        let under = y + 1 < bottom;
+        let on_border = inner.saturating_sub(4);
+        let Some(foot) = self.foot.iter().find(|w| {
+            let cells = text::cells(w);
+            cells > 0 && (cells <= on_border || (under && cells <= inner))
+        }) else {
+            return;
+        };
+        let cells = text::cells(foot) as u16;
+        if usize::from(cells) <= on_border {
+            let x = area.right() - 3 - cells;
             buf.set_string(x, bottom, " ", palette.muted);
             buf.set_string(x + 1, bottom, foot, palette.muted);
-            buf.set_string(x + 1 + cells as u16, bottom, " ", palette.muted);
+            buf.set_string(x + 1 + cells, bottom, " ", palette.muted);
+        } else {
+            let x = area.x + 1 + (area.width - 2 - cells) / 2;
+            buf.set_string(x, y + 1, foot, palette.muted);
         }
     }
 }

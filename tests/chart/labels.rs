@@ -59,6 +59,28 @@ fn the_legend_never_covers_the_title_at_any_width() {
 }
 
 #[test]
+fn a_legend_with_no_room_beside_the_title_moves_to_the_bottom_border() {
+    let values = wave(30);
+    let series = [Series::new(&values)];
+    let keys = [Swatch::new("good"), Swatch::new("landed")];
+    let draw = |width: u16| {
+        shot(width, 8, |buf, area| {
+            LineChart::new(&series, &palette())
+                .title("Good first time, per day")
+                .legend(&keys)
+                .border(true)
+                .draw(buf, area)
+        })
+    };
+    let wide = draw(60);
+    assert!(wide[0].contains("good") && wide[0].contains("landed"));
+    assert!(!wide[7].contains("good"));
+    let narrow = draw(40);
+    assert!(narrow[0].contains("per day") && !narrow[0].contains("good"));
+    assert!(narrow[7].contains("█ good  █ landed ╯"), "{}", narrow[7]);
+}
+
+#[test]
 fn x_labels_keep_a_space_between_them_at_any_width() {
     let values = wave(30);
     let series = [Series::new(&values)];
@@ -83,6 +105,50 @@ fn x_labels_keep_a_space_between_them_at_any_width() {
         for word in areas[9].split_whitespace() {
             assert!(names.iter().any(|n| n == word), "{width}: {}", areas[9]);
         }
+    }
+}
+
+#[test]
+fn x_labels_keep_two_cells_between_them() {
+    let values = wave(30);
+    let series = [Series::new(&values)];
+    let names: Vec<String> = (1..=30).map(|d| format!("Nov {d}")).collect();
+    let labels: Vec<&str> = names.iter().map(String::as_str).collect();
+    for width in 12..200u16 {
+        let lines = shot(width, 10, |buf, area| {
+            LineChart::new(&series, &palette())
+                .x_labels(&labels)
+                .draw(buf, area)
+        });
+        for tick in lines[9].split("  ").map(str::trim) {
+            assert!(
+                tick.is_empty() || names.iter().any(|n| n == tick),
+                "{width}: {}",
+                lines[9]
+            );
+        }
+    }
+}
+
+#[test]
+fn upright_bars_leave_no_wide_margin_on_either_side() {
+    let values = [Some(5.0)];
+    let groups: Vec<Group> = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        .iter()
+        .map(|n| Group::new(n, &values))
+        .collect();
+    for width in 12..300u16 {
+        let lines = shot(width, 8, |buf, area| {
+            BarChart::new(&groups, &palette())
+                .y_axis(false)
+                .draw(buf, area)
+        });
+        let row = cells(&lines[5]);
+        let first = row.iter().position(|c| blocks(*c)).unwrap_or(row.len());
+        let last = row.iter().rposition(|c| blocks(*c)).unwrap_or(0);
+        let right = usize::from(width).saturating_sub(last + 1);
+        let most = 3 + usize::from(width) / 60;
+        assert!(first <= most && right <= most, "{width}: {first} {right}");
     }
 }
 

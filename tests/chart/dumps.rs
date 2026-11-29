@@ -121,7 +121,11 @@ fn an_area_chart_stacks_its_series_in_eighths_at_three_sizes() {
         let bottom = cells(&lines[usize::from(height) - 2]);
         let full = bottom.iter().filter(|c| **c == '█').count();
         assert!(full + 8 >= usize::from(width), "{width}: {full}");
-        assert!(lines[0].contains("reads") && lines[0].contains("writes"));
+        let edges = [lines[0].as_str(), lines[usize::from(height) - 1].as_str()].join(" ");
+        assert!(
+            edges.contains("reads") && edges.contains("writes"),
+            "{edges}"
+        );
     }
 }
 
@@ -215,6 +219,58 @@ fn a_stat_picks_the_longest_words_that_fit() {
 }
 
 #[test]
+fn a_stat_foot_too_long_for_the_border_moves_under_the_value_or_drops_whole() {
+    let draw = |width: u16, height: u16| {
+        shot(width, height, |buf, area| {
+            Stat::new(&["Saved"], &["$128"], &palette())
+                .foot(&["vs your usual"])
+                .draw(buf, area)
+        })
+    };
+    let under = draw(16, 5);
+    assert!(under[3].contains("vs your usual"), "{under:#?}");
+    assert!(!under[4].contains("vs"), "{under:#?}");
+    for lines in [draw(14, 5), draw(16, 3)] {
+        let text = lines.join("\n");
+        assert!(!text.contains("vs") && !text.contains("usual"), "{text}");
+    }
+}
+
+#[test]
+fn a_treemap_drops_a_trailing_part_before_it_cuts_a_label() {
+    let draw = |width: u16| {
+        let tiles = [Tile::new(&["Opus · high", "$36.60"], 1.0, Color::Red)];
+        shot(width, 2, |buf, area| {
+            Treemap::new(&tiles, &palette()).draw(buf, area)
+        })
+    };
+    assert_eq!(draw(13)[0].trim(), "Opus · high");
+    assert_eq!(draw(8)[0].trim(), "Opus");
+    assert_eq!(draw(5)[0], " Opus");
+    assert_eq!(draw(5)[1].trim(), "");
+    assert_eq!(draw(4)[0], "Opus");
+    assert_eq!(draw(3)[0].trim(), "");
+}
+
+#[test]
+fn a_treemap_tile_shows_a_readable_label_or_none() {
+    let draw = |name: &str, width: u16| {
+        let lines = [name, "$7"];
+        let tiles = [Tile::new(&lines, 1.0, Color::Red)];
+        shot(width, 2, |buf, area| {
+            Treemap::new(&tiles, &palette()).draw(buf, area)
+        })
+    };
+    assert_eq!(draw("Haiku · high", 5), ["Haiku", "$7"]);
+    for width in 1..5 {
+        let lines = draw("Haiku · high", width);
+        assert!(lines.iter().all(|l| l.trim().is_empty()), "{lines:?}");
+    }
+    assert_eq!(draw("Reasoning", 6)[0].trim(), "Rea…");
+    assert_eq!(draw("Reasoning", 5)[0].trim(), "");
+}
+
+#[test]
 fn a_track_marks_the_stop_it_is_on() {
     let lines = shot(10, 1, |buf, area| {
         Track::new(8, Some(3), &palette()).draw(buf, area)
@@ -224,6 +280,12 @@ fn a_track_marks_the_stop_it_is_on() {
         Track::new(5, None, &palette()).draw(buf, area)
     });
     assert_eq!(off[0], "─────");
+    for (at, drawn) in [(0, "●────"), (9, "━━●──"), (15, "━━━━●")] {
+        let squeezed = shot(5, 1, |buf, area| {
+            Track::new(16, Some(at), &palette()).draw(buf, area)
+        });
+        assert_eq!(squeezed[0], drawn, "{at}");
+    }
 }
 
 #[test]

@@ -58,11 +58,25 @@ struct Across {
 struct Upright {
     axes: Axes,
     scale: Scale,
-    slot: u16,
     thick: u16,
-    gap: u16,
+    width: u16,
     fits: usize,
     left: u16,
+    span: u16,
+}
+
+impl Upright {
+    fn left_of(&self, group: usize) -> u16 {
+        if self.fits < 2 {
+            return self.left;
+        }
+        let last = self.fits as u32 - 1;
+        self.left + ((group as u32 * u32::from(self.span) + last / 2) / last) as u16
+    }
+
+    fn group_at(&self, x: u16) -> Option<usize> {
+        (0..self.fits).find(|g| (self.left_of(*g)..self.left_of(*g) + self.width).contains(&x))
+    }
 }
 
 impl<'a> BarChart<'a> {
@@ -288,19 +302,37 @@ impl<'a> BarChart<'a> {
             return None;
         }
         let k = self.per() as u16;
-        let slot = (plot.width / n as u16).clamp(k, k * 8 + 1);
-        let gap = u16::from(slot > k && n > 1);
-        let thick = ((slot - gap) / k).max(1);
-        let fits = usize::from(plot.width / slot).min(n);
-        let used = slot * fits as u16 - gap;
-        (fits > 0).then_some(Upright {
+        let fits = usize::from(plot.width / k).min(n);
+        if fits == 0 {
+            return None;
+        }
+        let count = fits as u16;
+        let margin = u16::from(plot.width / count > k + 1);
+        let room = plot.width - margin * 2;
+        let rough = room / count;
+        let gap = if rough > k && n > 1 {
+            (rough / 6).max(1)
+        } else {
+            0
+        };
+        let slot = (room + gap) / count;
+        let width = ((slot - gap) / k).max(1) * k;
+        let even = slot * (count - 1) + width;
+        let (left, span) = if fits == 1 {
+            (plot.x + (plot.width - width) / 2, 0)
+        } else if even <= plot.width && plot.width - even <= gap + 5 {
+            (plot.x + (plot.width - even) / 2, slot * (count - 1))
+        } else {
+            (plot.x + margin, room - width)
+        };
+        Some(Upright {
             axes,
             scale,
-            slot,
-            thick,
-            gap,
+            thick: width / k,
+            width,
             fits,
-            left: plot.x + plot.width.saturating_sub(used) / 2,
+            left,
+            span,
         })
     }
 
@@ -327,15 +359,8 @@ impl<'a> BarChart<'a> {
             if x < u.left || x >= plot.right() || y < plot.y || y >= plot.bottom() {
                 return None;
             }
-            let col = x - u.left;
-            let group = usize::from(col / u.slot);
-            if group >= u.fits {
-                return None;
-            }
-            let within = col % u.slot;
-            if within >= u.slot - u.gap {
-                return None;
-            }
+            let group = u.group_at(x)?;
+            let within = x - u.left_of(group);
             let bar = if self.stacked {
                 let rows = usize::from(plot.height);
                 let from = usize::from(plot.bottom() - 1 - y);
@@ -496,8 +521,8 @@ impl<'a> BarChart<'a> {
             }
         };
         for (g, group) in self.groups[..u.fits].iter().enumerate() {
-            let left = u.left + g as u16 * u.slot;
-            let width = u.slot - u.gap;
+            let left = u.left_of(g);
+            let width = u.width;
             if self.stacked {
                 let mut bounds = [0usize; MOST];
                 let mut count = 0;

@@ -896,6 +896,10 @@ impl Charts {
     }
 }
 
+fn key(word: &str) -> Swatch<'_> {
+    Swatch::new(word).mark("■")
+}
+
 fn split_rows(area: Rect, heights: &[u16]) -> Vec<Rect> {
     let mut y = area.y;
     heights
@@ -961,14 +965,18 @@ impl Screen<Msg> for Charts {
                     &["$128.40", "$128"],
                     palette,
                 )
-                .foot(&["vs your usual model", "usual"])
+                .foot(&["vs your usual model", "vs your usual"])
                 .style(Style::new().fg(SAVING)),
                 Stat::new(
                     &["Spent this month", "Spent"],
                     &["$214.07", "$214"],
                     palette,
                 ),
-                Stat::new(&["Good first time", "Good"], &["82%"], palette),
+                Stat::new(
+                    &["Good first time", "First try", "1st try"],
+                    &["82%"],
+                    palette,
+                ),
             ];
             for (k, tile) in tiles.iter().enumerate() {
                 let x = row.x + third * k as u16;
@@ -1051,7 +1059,7 @@ impl Screen<Msg> for Charts {
             Series::new(&self.reads).paint(Ramp::accent(palette)),
             Series::new(&self.writes).paint(Ramp::new(&[Color::Rgb(0x2f, 0x6b, 0x55), SAVING])),
         ];
-        let keys_area = [Swatch::new("reads"), Swatch::new("writes").paint(SAVING)];
+        let keys_area = [key("reads"), key("writes").paint(SAVING)];
         let area_chart = AreaChart::new(&stacked, palette)
             .title("Reads and writes, per hour")
             .legend(&keys_area)
@@ -1062,8 +1070,8 @@ impl Screen<Msg> for Charts {
             .map(|(name, v)| Group::new(name, v))
             .collect();
         let keys_projects = [
-            Swatch::new("spent").paint(Ramp::accent(palette)),
-            Swatch::new("saved").paint(SAVING),
+            key("spent").paint(Ramp::accent(palette)),
+            key("saved").paint(SAVING),
         ];
         let projects = BarChart::new(&pairs, palette)
             .title("Per project")
@@ -1078,10 +1086,7 @@ impl Screen<Msg> for Charts {
             .zip(&self.lanes)
             .map(|(name, v)| Group::new(name, v))
             .collect();
-        let keys_lanes = [
-            Swatch::new("good").paint(palette.good),
-            Swatch::new("landed"),
-        ];
+        let keys_lanes = [key("good").paint(palette.good), key("landed")];
         let first = BarChart::new(&lanes, palette)
             .title("Good first time, per day")
             .keys(&keys_lanes)
@@ -1115,9 +1120,9 @@ impl Screen<Msg> for Charts {
             .map(|((_, share, colour), parts)| Tile::new(&[], *share, *colour).parts(parts))
             .collect();
         let keys_models = [
-            Swatch::new("Opus").paint(MODELS[0].2),
-            Swatch::new("Sonnet").paint(MODELS[1].2),
-            Swatch::new("Haiku").paint(MODELS[2].2),
+            key("Opus").paint(MODELS[0].2),
+            key("Sonnet").paint(MODELS[1].2),
+            key("Haiku").paint(MODELS[2].2),
         ];
         let models = Treemap::new(&tiles, palette)
             .title("Per model")
@@ -1158,7 +1163,7 @@ fn words() -> Words {
         .yes("Yes")
         .no("No")
         .choose("y/n choose · enter accept · esc cancel")
-        .too_small("Make the window at least 40 × 12")
+        .too_small("Make the window at least 36 × 12")
         .waiting("esc stops waiting")
 }
 
@@ -1230,6 +1235,7 @@ fn assemble(stack: bool) -> Tui<Msg> {
         ])
         .footer_look(|footer, _| footer.separator(" · "))
         .hourglass_timing(Duration::from_millis(150), Duration::from_millis(500))
+        .min_size(36, 12)
         .version_fit(true)
         .role("two", Style::new().fg(TWO).add_modifier(Modifier::BOLD))
         .on_key(move |key, cx| {
@@ -1448,6 +1454,92 @@ fn main() -> ExitCode {
         Err(error) => {
             eprintln!("{NAME}: {error}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WIDTHS: [u16; 3] = [36, 50, 80];
+    const FEET: [&str; 2] = ["vs your usual model", "vs your usual"];
+
+    fn charts(width: u16) -> Vec<String> {
+        let keys = dump::keys("4").unwrap_or_default();
+        let buffer = tui().shot(width, 60, &keys, true);
+        dump::text(&buffer).lines().map(str::to_string).collect()
+    }
+
+    fn pane<'a>(lines: &'a [String], title: &str) -> &'a [String] {
+        let from = lines.iter().position(|l| l.contains(title)).unwrap();
+        let rows = lines[from..].iter().position(|l| l.contains('╰')).unwrap();
+        &lines[from..=from + rows]
+    }
+
+    #[test]
+    fn no_tile_subtitle_is_a_fragment() {
+        for width in WIDTHS {
+            let lines = charts(width);
+            let tiles = pane(&lines, "╭ Saved");
+            let end = tiles[0].chars().position(|c| c == '╮').unwrap();
+            let words: Vec<String> = tiles[1..]
+                .iter()
+                .map(|l| l.chars().take(end + 1).collect::<String>())
+                .map(|l| l.trim_matches([' ', '│', '╰', '╯', '─']).to_string())
+                .filter(|l| !l.is_empty() && !l.starts_with('$'))
+                .collect();
+            for word in &words {
+                assert!(FEET.contains(&word.as_str()), "{width}: {word:?}");
+            }
+            assert_eq!(words.len(), usize::from(width >= 80), "{width}: {words:?}");
+        }
+    }
+
+    #[test]
+    fn narrow_charts_keep_their_legends_and_the_load_knob() {
+        for width in WIDTHS {
+            let lines = charts(width);
+            let body = lines.join("\n");
+            for word in ["■ good", "■ landed", "■ reads", "■ writes"] {
+                assert!(body.contains(word), "{width} {word}\n{body}");
+            }
+            let knob = lines.iter().find(|l| l.contains("Load limit")).unwrap();
+            assert!(knob.contains("━●─"), "{width}: {knob}");
+        }
+    }
+
+    #[test]
+    fn date_ticks_never_touch() {
+        for width in WIDTHS {
+            let lines = charts(width);
+            let chart = pane(&lines, "╭ Spent against");
+            let foot = chart[chart.len() - 2].trim_matches([' ', '│']);
+            let ticks: Vec<&str> = foot.split("  ").map(str::trim).collect();
+            let ticks: Vec<&str> = ticks.into_iter().filter(|t| !t.is_empty()).collect();
+            assert!(ticks.len() >= 2, "{width}: {foot}");
+            for tick in ticks {
+                let day = tick.strip_prefix("Nov ").unwrap_or_default();
+                assert!(day.parse::<u8>().is_ok(), "{width}: {tick:?} in {foot}");
+            }
+        }
+    }
+
+    #[test]
+    fn treemap_labels_prefer_the_short_form() {
+        for width in WIDTHS {
+            let lines = charts(width);
+            let map = pane(&lines, "╭ Per model");
+            let body = map[1..map.len() - 1].join("\n");
+            for name in ["Opus", "Sonnet"] {
+                assert!(body.contains(name), "{width}\n{body}");
+            }
+            for cut in ["Opus…", "Opu…", "Sonnet…", "Haiku…", "·…", "$…", " …"] {
+                assert!(!body.contains(cut), "{width} {cut}\n{body}");
+            }
+            for word in body.split_whitespace().filter(|w| w.starts_with('$')) {
+                assert!(!word.contains('…'), "{width}: {word}");
+            }
         }
     }
 }

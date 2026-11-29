@@ -41,13 +41,23 @@ impl Track {
         self
     }
 
+    fn cell_of(&self, stop: u16, cells: u16) -> u16 {
+        if stop >= self.stops || cells >= self.stops {
+            return stop;
+        }
+        let last = u32::from(self.stops - 1).max(1);
+        ((u32::from(stop) * u32::from(cells.saturating_sub(1)) + last / 2) / last) as u16
+    }
+
     pub fn draw(&self, buf: &mut Buffer, area: Rect) {
         let area = area.intersection(buf.area);
         if area.height == 0 {
             return;
         }
-        for k in 0..self.stops.min(area.width) {
-            let (symbol, style) = match self.at.map(|at| k.cmp(&at)) {
+        let cells = self.stops.min(area.width);
+        let knob = self.at.map(|at| self.cell_of(at, cells));
+        for k in 0..cells {
+            let (symbol, style) = match knob.map(|knob| k.cmp(&knob)) {
                 Some(std::cmp::Ordering::Less) => ("━", self.before),
                 Some(std::cmp::Ordering::Equal) => ("●", self.knob),
                 _ => ("─", self.after),
