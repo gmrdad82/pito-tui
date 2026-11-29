@@ -4,6 +4,18 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## v3.0.1 — 2026-11-29
+
+### Fixed
+
+- Charts read whole in narrow panes. A `Stat` foot too long for the bottom border moves under the value when a free row holds it whole, and is dropped otherwise.
+- Line and area chart x labels keep at least two cells between them.
+- A chart title too long for its pane drops its trailing phrases, then ends on a whole word and `…`. Legend keys with no room beside the title move to the bottom border when more of them fit there.
+- A `Treemap` label too wide for its tile drops its trailing parts first (`Opus · high` to `Opus`), and is drawn edge to edge when only that holds it whole. `…` follows at least three letters, a tile with no room for that shows no label, and a figure is drawn whole or not at all.
+- Upright bars widen and spread across the whole plot, with no large empty margins at either side.
+- A `Track` in fewer cells than it has stops scales to the width, with the mark still showing.
+- The demo's Charts screen fits 36 columns.
+
 ## v3.0.0 — 2026-11-29
 
 ### Added
