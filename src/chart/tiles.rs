@@ -92,6 +92,8 @@ fn split(tiles: &[Tile<'_>], area: Rect, gap: u16, tall: u16, mut each: impl FnM
 
 const SEPARATORS: [&str; 7] = [" · ", " | ", " — ", " – ", " - ", " / ", " ("];
 
+const READABLE: usize = 3;
+
 fn short(line: &str, room: usize) -> &str {
     let mut kept = line;
     while text::cells(kept) > room {
@@ -181,28 +183,39 @@ impl<'a> Treemap<'a> {
             if rect.width < 3 {
                 return;
             }
-            let room = usize::from(rect.width - 2);
+            let width = usize::from(rect.width);
+            let flush = tile
+                .lines
+                .first()
+                .is_some_and(|name| text::cells(short(name, width - 2)) == width);
+            let pad = u16::from(!flush);
+            let room = width - 2 * usize::from(pad);
+            let spare = width - usize::from(pad);
             for (i, line) in tile.lines.iter().take(usize::from(rect.height)).enumerate() {
                 let ink = if i == 0 {
                     style.add_modifier(Modifier::BOLD)
                 } else {
                     style
                 };
-                let y = rect.y + i as u16;
-                if text::cells(line) <= room {
-                    buf.set_stringn(rect.x + 1, y, line, room, ink);
+                let (x, y) = (rect.x + pad, rect.y + i as u16);
+                let line = if text::cells(line) <= room {
+                    line
+                } else {
+                    short(line, room)
+                };
+                if text::cells(line) <= spare {
+                    buf.set_stringn(x, y, line, spare, ink);
                     continue;
                 }
-                let line = short(line, room);
-                let spare = room + 1;
-                if text::cells(line) <= spare {
-                    buf.set_stringn(rect.x + 1, y, line, spare, ink);
-                } else if !figure(line)
-                    && room > 1
-                    && let Some(kept) = text::cut(line, room - 1).filter(|kept| !kept.is_empty())
-                {
-                    let (end, _) = buf.set_stringn(rect.x + 1, y, kept, room - 1, ink);
+                let cut = (!figure(line))
+                    .then(|| text::cut(line, spare - 1))
+                    .flatten()
+                    .filter(|kept| text::cells(kept) >= READABLE);
+                if let Some(kept) = cut {
+                    let (end, _) = buf.set_stringn(x, y, kept, spare - 1, ink);
                     buf.set_stringn(end, y, "…", 1, ink);
+                } else if i == 0 {
+                    break;
                 }
             }
         });

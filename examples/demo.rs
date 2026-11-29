@@ -896,6 +896,10 @@ impl Charts {
     }
 }
 
+fn key(word: &str) -> Swatch<'_> {
+    Swatch::new(word).mark("■")
+}
+
 fn split_rows(area: Rect, heights: &[u16]) -> Vec<Rect> {
     let mut y = area.y;
     heights
@@ -968,7 +972,11 @@ impl Screen<Msg> for Charts {
                     &["$214.07", "$214"],
                     palette,
                 ),
-                Stat::new(&["Good first time", "Good"], &["82%"], palette),
+                Stat::new(
+                    &["Good first time", "First try", "1st try"],
+                    &["82%"],
+                    palette,
+                ),
             ];
             for (k, tile) in tiles.iter().enumerate() {
                 let x = row.x + third * k as u16;
@@ -1051,7 +1059,7 @@ impl Screen<Msg> for Charts {
             Series::new(&self.reads).paint(Ramp::accent(palette)),
             Series::new(&self.writes).paint(Ramp::new(&[Color::Rgb(0x2f, 0x6b, 0x55), SAVING])),
         ];
-        let keys_area = [Swatch::new("reads"), Swatch::new("writes").paint(SAVING)];
+        let keys_area = [key("reads"), key("writes").paint(SAVING)];
         let area_chart = AreaChart::new(&stacked, palette)
             .title("Reads and writes, per hour")
             .legend(&keys_area)
@@ -1062,8 +1070,8 @@ impl Screen<Msg> for Charts {
             .map(|(name, v)| Group::new(name, v))
             .collect();
         let keys_projects = [
-            Swatch::new("spent").paint(Ramp::accent(palette)),
-            Swatch::new("saved").paint(SAVING),
+            key("spent").paint(Ramp::accent(palette)),
+            key("saved").paint(SAVING),
         ];
         let projects = BarChart::new(&pairs, palette)
             .title("Per project")
@@ -1078,10 +1086,7 @@ impl Screen<Msg> for Charts {
             .zip(&self.lanes)
             .map(|(name, v)| Group::new(name, v))
             .collect();
-        let keys_lanes = [
-            Swatch::new("good").paint(palette.good),
-            Swatch::new("landed"),
-        ];
+        let keys_lanes = [key("good").paint(palette.good), key("landed")];
         let first = BarChart::new(&lanes, palette)
             .title("Good first time, per day")
             .keys(&keys_lanes)
@@ -1115,9 +1120,9 @@ impl Screen<Msg> for Charts {
             .map(|((_, share, colour), parts)| Tile::new(&[], *share, *colour).parts(parts))
             .collect();
         let keys_models = [
-            Swatch::new("Opus").paint(MODELS[0].2),
-            Swatch::new("Sonnet").paint(MODELS[1].2),
-            Swatch::new("Haiku").paint(MODELS[2].2),
+            key("Opus").paint(MODELS[0].2),
+            key("Sonnet").paint(MODELS[1].2),
+            key("Haiku").paint(MODELS[2].2),
         ];
         let models = Treemap::new(&tiles, palette)
             .title("Per model")
@@ -1488,6 +1493,19 @@ mod tests {
                 assert!(FEET.contains(&word.as_str()), "{width}: {word:?}");
             }
             assert_eq!(words.len(), usize::from(width >= 80), "{width}: {words:?}");
+        }
+    }
+
+    #[test]
+    fn narrow_charts_keep_their_legends_and_the_load_knob() {
+        for width in WIDTHS {
+            let lines = charts(width);
+            let body = lines.join("\n");
+            for word in ["■ good", "■ landed", "■ reads", "■ writes"] {
+                assert!(body.contains(word), "{width} {word}\n{body}");
+            }
+            let knob = lines.iter().find(|l| l.contains("Load limit")).unwrap();
+            assert!(knob.contains("━●─"), "{width}: {knob}");
         }
     }
 

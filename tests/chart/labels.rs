@@ -59,6 +59,28 @@ fn the_legend_never_covers_the_title_at_any_width() {
 }
 
 #[test]
+fn a_legend_with_no_room_beside_the_title_moves_to_the_bottom_border() {
+    let values = wave(30);
+    let series = [Series::new(&values)];
+    let keys = [Swatch::new("good"), Swatch::new("landed")];
+    let draw = |width: u16| {
+        shot(width, 8, |buf, area| {
+            LineChart::new(&series, &palette())
+                .title("Good first time, per day")
+                .legend(&keys)
+                .border(true)
+                .draw(buf, area)
+        })
+    };
+    let wide = draw(60);
+    assert!(wide[0].contains("good") && wide[0].contains("landed"));
+    assert!(!wide[7].contains("good"));
+    let narrow = draw(40);
+    assert!(narrow[0].contains("per day") && !narrow[0].contains("good"));
+    assert!(narrow[7].contains("█ good  █ landed ╯"), "{}", narrow[7]);
+}
+
+#[test]
 fn x_labels_keep_a_space_between_them_at_any_width() {
     let values = wave(30);
     let series = [Series::new(&values)];

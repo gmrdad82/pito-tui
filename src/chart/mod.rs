@@ -181,6 +181,36 @@ impl Chrome<'_> {
         }
     }
 
+    fn keys(&self, buf: &mut Buffer, x: u16, y: u16, fit: Heading, palette: &Palette) {
+        let mut at = x + fit.legend.0;
+        if fit.keys > 0 && self.border {
+            buf.set_string(at, y, " ", palette.muted);
+            at += 1;
+        }
+        for (index, key) in self.legend.iter().take(fit.keys).enumerate() {
+            if index > 0 {
+                buf.set_string(at, y, "  ", palette.muted);
+                at += LEGEND_GAP as u16;
+            }
+            let (end, _) =
+                buf.set_stringn(at, y, key.mark, usize::MAX, key.paint.colour(palette, 0.7));
+            buf.set_string(end, y, " ", palette.muted);
+            let (end, _) = buf.set_stringn(end + 1, y, key.word, usize::MAX, palette.muted);
+            at = end;
+        }
+        if fit.keys > 0 && self.border {
+            buf.set_string(at, y, " ", palette.muted);
+        }
+    }
+
+    fn foot(&self, room: u16, on_top: usize) -> Option<Heading> {
+        if !self.border || on_top >= self.legend.len() {
+            return None;
+        }
+        let fit = Chrome { title: "", ..*self }.fit(room);
+        (fit.keys > on_top).then_some(fit)
+    }
+
     pub fn draw(&self, buf: &mut Buffer, area: Rect, palette: &Palette) -> Rect {
         let area = area.intersection(buf.area);
         let (inner, row) = self.heading(area);
@@ -210,24 +240,9 @@ impl Chrome<'_> {
                 buf.set_string(end, y, " ", palette.title);
             }
         }
-        let mut at = x + fit.legend.0;
-        if fit.keys > 0 && self.border {
-            buf.set_string(at, y, " ", palette.muted);
-            at += 1;
-        }
-        for (index, key) in self.legend.iter().take(fit.keys).enumerate() {
-            if index > 0 {
-                buf.set_string(at, y, "  ", palette.muted);
-                at += LEGEND_GAP as u16;
-            }
-            let (end, _) =
-                buf.set_stringn(at, y, key.mark, usize::MAX, key.paint.colour(palette, 0.7));
-            buf.set_string(end, y, " ", palette.muted);
-            let (end, _) = buf.set_stringn(end + 1, y, key.word, usize::MAX, palette.muted);
-            at = end;
-        }
-        if fit.keys > 0 && self.border {
-            buf.set_string(at, y, " ", palette.muted);
+        match self.foot(room, fit.keys) {
+            Some(foot) => self.keys(buf, x, area.bottom() - 1, foot, palette),
+            None => self.keys(buf, x, y, fit, palette),
         }
         inner
     }
@@ -274,9 +289,18 @@ macro_rules! chrome_setters {
 }
 pub(crate) use chrome_setters;
 
+const PHRASES: [&str; 6] = [", ", " · ", " — ", " – ", " - ", " ("];
+
 fn whole(title: &str, width: usize) -> (&str, bool) {
-    if text::cells(title) <= width {
-        return (title, false);
+    let mut phrases = title;
+    while text::cells(phrases) > width {
+        match PHRASES.iter().filter_map(|s| phrases.rfind(s)).max() {
+            Some(at) if at > 0 => phrases = phrases[..at].trim_end(),
+            _ => break,
+        }
+    }
+    if text::cells(phrases) <= width {
+        return (phrases, false);
     }
     let (head, _) = text::split(title, width.saturating_sub(1));
     let ends_a_word = title[head.len()..].starts_with(' ');
@@ -617,11 +641,9 @@ mod tests {
     fn a_title_too_long_ends_on_a_whole_word() {
         let title = "Spent against your usual model, per day";
         assert_eq!(whole(title, 39), (title, false));
-        assert_eq!(
-            whole(title, 38),
-            ("Spent against your usual model, per", true)
-        );
-        assert_eq!(whole(title, 35), ("Spent against your usual model", true));
+        assert_eq!(whole(title, 38), ("Spent against your usual model", false));
+        assert_eq!(whole(title, 30), ("Spent against your usual model", false));
+        assert_eq!(whole(title, 29), ("Spent against your usual", true));
         assert_eq!(whole("Reads", 4), ("Rea", true));
     }
 
