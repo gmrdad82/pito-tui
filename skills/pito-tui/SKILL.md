@@ -3,7 +3,7 @@ name: pito-tui
 description: >
   Use when building or changing a terminal app on pito-tui, the shared Rust TUI shell.
   Triggers: pito-tui, pito_tui, Tui, Screen, Cx, Section, Group, header, footer, hourglass,
-  list, keys, Palette, Words, Activities, Log, Pick, Filter, headless dumps, --dump, --keys,
+  list, keys, chart, charts, sparkline, line chart, area chart, bar chart, treemap, Palette, Words, Activities, Log, Pick, Filter, headless dumps, --dump, --keys,
   --bench, --capture, --compare, Tui::shot, moving an app onto the shell.
 ---
 
@@ -35,6 +35,7 @@ Read the matching guide before starting. Guides live next to this file:
 - [`headless.md`](headless.md) - `Tui::shot`, `dump::keys`, `dump::text`, `--dump`, `--keys`, `Tui::bench`, capture, the key-script syntax
 - [`adopting.md`](adopting.md) - moving an app that has its own loop onto pito-tui, and linking this skill
 - [`screens.md`](screens.md) - `Screen`, `Cx`, tabs, groups, the header and footer, activities
+- [`charts.md`](charts.md) - sparklines, line, area and bar charts, treemaps, stat tiles and tracks
 
 The full guides are in the repository under `docs/pages/guides/` and the formats in
 `docs/pages/reference/formats.md`.
@@ -52,4 +53,5 @@ The full guides are in the repository under `docs/pages/guides/` and the formats
 | A long-log pane with find and copy, a pick-one prompt, age and duration labels, Braille bars and spinners | `Log`, `Pick`, `clock`, `progress` |
 | A child command's `--progress json` lines fed into the activity band | `Cx::run` and `command`, [`formats`](formats.md) |
 | Every screen and key script saved cell by cell, compared after a change | `capture`, [`headless.md`](headless.md) |
+| Sparklines, line, area and bar charts, a treemap, stat tiles, a track | `chart`, [`charts.md`](charts.md) |
 | Move an existing app onto the shell | [`adopting.md`](adopting.md) |

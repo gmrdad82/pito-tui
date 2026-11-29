@@ -9,6 +9,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pito_tui::activity::State;
 use pito_tui::capture::{self, Script, Walk};
+use pito_tui::chart::{
+    AreaChart, BarChart, Between, Group, LineChart, Series, Sparkline, Stat, Swatch, Tile, Track,
+    Treemap,
+};
 use pito_tui::clock::{self, Units};
 use pito_tui::command::Heard;
 use pito_tui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -789,6 +793,363 @@ impl Screen<Msg> for Next {
     }
 }
 
+const MODELS: [(&str, f64, Color); 3] = [
+    ("Opus", 61.0, Color::Rgb(0xd9, 0x77, 0x57)),
+    ("Sonnet", 27.0, Color::Rgb(0x5b, 0x8c, 0xff)),
+    ("Haiku", 12.0, Color::Rgb(0x4a, 0xc2, 0x9a)),
+];
+const EFFORTS: [&str; 3] = ["high", "medium", "low"];
+const PROJECTS: [&str; 5] = ["engine", "site", "recorder", "editor", "board"];
+const LANES: [&str; 6] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const SAVING: Color = Color::Rgb(0x8c, 0xe6, 0xb4);
+const COST: Color = Color::Rgb(0xff, 0x6e, 0xc7);
+const QUIET: Color = Color::Rgb(0x8a, 0x8f, 0xa8);
+
+struct Charts {
+    dates: Vec<&'static str>,
+    spent: Vec<Option<f64>>,
+    usual: Vec<Option<f64>>,
+    reads: Vec<Option<f64>>,
+    writes: Vec<Option<f64>>,
+    load: Vec<Option<f64>>,
+    projects: Vec<[Option<f64>; 2]>,
+    lanes: Vec<[Option<f64>; 2]>,
+    lines: Vec<[String; 2]>,
+}
+
+fn wave(seed: &mut u64) -> f64 {
+    *seed = seed
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    ((*seed >> 33) % 1000) as f64 / 1000.0
+}
+
+impl Charts {
+    fn new() -> Self {
+        let mut seed = 7;
+        let dates = (1..=30)
+            .map(|day| &*Box::leak(format!("Nov {day}").into_boxed_str()))
+            .collect();
+        let spent: Vec<Option<f64>> = (0..30)
+            .map(|day| {
+                let v = 6.0 + 4.0 * (f64::from(day) / 4.0).sin() + 5.0 * wave(&mut seed);
+                (day != 12 && day != 13).then_some(v)
+            })
+            .collect();
+        let usual = spent
+            .iter()
+            .enumerate()
+            .map(|(day, v)| v.map(|v| v * (1.25 + 0.5 * ((day as f64) / 3.0).cos())))
+            .collect();
+        let reads = (0..48)
+            .map(|i| Some(20.0 + 14.0 * (f64::from(i) / 6.0).sin().abs() + 8.0 * wave(&mut seed)))
+            .collect();
+        let writes = (0..48)
+            .map(|i| Some(6.0 + 6.0 * (f64::from(i) / 9.0).cos().abs() + 4.0 * wave(&mut seed)))
+            .collect();
+        let load = (0..120)
+            .map(|i| {
+                (!(70..76).contains(&i))
+                    .then(|| 30.0 + 50.0 * wave(&mut seed) * (f64::from(i) / 20.0).sin().abs())
+            })
+            .collect();
+        let projects = PROJECTS
+            .iter()
+            .enumerate()
+            .map(|(i, _)| {
+                [
+                    Some(40.0 / (i as f64 + 1.0) + 3.0),
+                    Some(18.0 / (i as f64 + 1.5)),
+                ]
+            })
+            .collect();
+        let lanes = LANES
+            .iter()
+            .enumerate()
+            .map(|(i, _)| {
+                [
+                    Some(4.0 + (i % 3) as f64 * 3.0),
+                    (i != 4).then_some(2.0 + (i % 2) as f64 * 2.0),
+                ]
+            })
+            .collect();
+        let lines = MODELS
+            .iter()
+            .flat_map(|(name, share, _)| {
+                EFFORTS.iter().enumerate().map(move |(e, effort)| {
+                    let part = share * [0.6, 0.3, 0.1][e];
+                    [format!("{name} · {effort}"), format!("${part:.2}")]
+                })
+            })
+            .collect();
+        Charts {
+            dates,
+            spent,
+            usual,
+            reads,
+            writes,
+            load,
+            projects,
+            lanes,
+            lines,
+        }
+    }
+}
+
+fn split_rows(area: Rect, heights: &[u16]) -> Vec<Rect> {
+    let mut y = area.y;
+    heights
+        .iter()
+        .map(|h| {
+            let rect = Rect::new(
+                area.x,
+                y,
+                area.width,
+                (*h).min(area.bottom().saturating_sub(y)),
+            );
+            y += h;
+            rect
+        })
+        .collect()
+}
+
+fn halves(area: Rect) -> (Rect, Rect) {
+    let left = area.width / 2;
+    (
+        Rect {
+            width: left.saturating_sub(1),
+            ..area
+        },
+        Rect {
+            x: area.x + left,
+            width: area.width - left,
+            ..area
+        },
+    )
+}
+
+impl Screen<Msg> for Charts {
+    fn draw(&mut self, frame: &mut Frame, area: Rect, palette: &Palette) {
+        let buf = frame.buffer_mut();
+        let money: &dyn Fn(f64, &mut dyn std::fmt::Write) -> std::fmt::Result =
+            &|v, out| write!(out, "${v:.0}");
+        let cents: &dyn Fn(f64, &mut dyn std::fmt::Write) -> std::fmt::Result =
+            &|v, out| write!(out, "${v:.2}");
+        let wide = area.width >= 100;
+        let stats = area.height >= 30;
+        let spark = 3;
+        let rest = area
+            .height
+            .saturating_sub(spark + if stats { 5 } else { 0 });
+        let rows = if wide { 3 } else { (rest / 7).clamp(1, 5) };
+        let each = rest / rows;
+        let mut heights = Vec::new();
+        if stats {
+            heights.push(5);
+        }
+        heights.push(spark);
+        heights.extend(std::iter::repeat_n(each, rows as usize));
+        let last = heights.len() - 1;
+        heights[last] += rest - each * rows;
+        let mut at = split_rows(area, &heights).into_iter();
+        if stats {
+            let row = at.next().unwrap_or_default();
+            let third = row.width / 3;
+            let tiles = [
+                Stat::new(
+                    &["Saved this month", "Saved"],
+                    &["$128.40", "$128"],
+                    palette,
+                )
+                .foot(&["vs your usual model", "usual"])
+                .style(Style::new().fg(SAVING)),
+                Stat::new(
+                    &["Spent this month", "Spent"],
+                    &["$214.07", "$214"],
+                    palette,
+                ),
+                Stat::new(&["Good first time", "Good"], &["82%"], palette),
+            ];
+            for (k, tile) in tiles.iter().enumerate() {
+                let x = row.x + third * k as u16;
+                let width = if k == 2 {
+                    row.width - third * 2
+                } else {
+                    third.saturating_sub(1)
+                };
+                tile.draw(buf, Rect { x, width, ..row });
+            }
+        }
+        let line = at.next().unwrap_or_default();
+        let (left, right) = halves(line);
+        Sparkline::new(&self.load, palette)
+            .title("Load")
+            .paint(Ramp::load())
+            .range(0.0, 100.0)
+            .y_axis(true)
+            .border(false)
+            .draw(
+                buf,
+                Rect {
+                    height: line.height.min(3),
+                    ..left
+                },
+            );
+        let knob = Rect { height: 1, ..right };
+        buf.set_stringn(knob.x, knob.y, "Load limit", 12, palette.title);
+        Track::new(16, Some(9), palette).draw(
+            buf,
+            Rect {
+                x: knob.x + 12,
+                width: knob.width.saturating_sub(12),
+                ..knob
+            },
+        );
+        Sparkline::new(&self.reads, palette).title("Reads").draw(
+            buf,
+            Rect {
+                y: knob.y + 1,
+                height: 1,
+                ..right
+            },
+        );
+        Sparkline::new(&self.writes, palette)
+            .title("Writes")
+            .paint(SAVING)
+            .draw(
+                buf,
+                Rect {
+                    y: knob.y + 2,
+                    height: 1,
+                    ..right
+                },
+            );
+        let keys_days = [
+            Swatch::new("spent").mark("━"),
+            Swatch::new("usual").mark("┅").paint(QUIET),
+            Swatch::new("saved").mark("⣿").paint(SAVING),
+            Swatch::new("cost more").mark("⣿").paint(COST),
+        ];
+        let series = [
+            Series::new(&self.spent).fill(true).end("spent"),
+            Series::new(&self.usual)
+                .paint(QUIET)
+                .dashed(true)
+                .end("usual"),
+        ];
+        let bands = [Between::new(0, 1).above(COST).below(SAVING)];
+        let days = LineChart::new(&series, palette)
+            .title("Spent against your usual model, per day")
+            .legend(&keys_days)
+            .border(true)
+            .bands(&bands)
+            .grid(true)
+            .x_labels(&self.dates)
+            .format(money)
+            .empty("Nothing in this period");
+        let stacked = [
+            Series::new(&self.reads).paint(Ramp::accent(palette)),
+            Series::new(&self.writes).paint(Ramp::new(&[Color::Rgb(0x2f, 0x6b, 0x55), SAVING])),
+        ];
+        let keys_area = [Swatch::new("reads"), Swatch::new("writes").paint(SAVING)];
+        let area_chart = AreaChart::new(&stacked, palette)
+            .title("Reads and writes, per hour")
+            .legend(&keys_area)
+            .border(true);
+        let pairs: Vec<Group> = PROJECTS
+            .iter()
+            .zip(&self.projects)
+            .map(|(name, v)| Group::new(name, v))
+            .collect();
+        let keys_projects = [
+            Swatch::new("spent").paint(Ramp::accent(palette)),
+            Swatch::new("saved").paint(SAVING),
+        ];
+        let projects = BarChart::new(&pairs, palette)
+            .title("Per project")
+            .keys(&keys_projects)
+            .horizontal(true)
+            .values(true)
+            .words(true)
+            .format(cents)
+            .border(true);
+        let lanes: Vec<Group> = LANES
+            .iter()
+            .zip(&self.lanes)
+            .map(|(name, v)| Group::new(name, v))
+            .collect();
+        let keys_lanes = [
+            Swatch::new("good").paint(palette.good),
+            Swatch::new("landed"),
+        ];
+        let first = BarChart::new(&lanes, palette)
+            .title("Good first time, per day")
+            .keys(&keys_lanes)
+            .stacked(true)
+            .values(true)
+            .border(true);
+        let labels: Vec<[&str; 2]> = self
+            .lines
+            .iter()
+            .map(|[a, b]| [a.as_str(), b.as_str()])
+            .collect();
+        let parts: Vec<Vec<Tile>> = MODELS
+            .iter()
+            .enumerate()
+            .map(|(m, (_, share, colour))| {
+                EFFORTS
+                    .iter()
+                    .enumerate()
+                    .map(|(e, _)| {
+                        let shade =
+                            pito_tui::progress::Ramp::new(&[*colour, Color::Rgb(0x20, 0x20, 0x28)])
+                                .at(e as f64 * 0.28);
+                        Tile::new(&labels[m * 3 + e], share * [0.6, 0.3, 0.1][e], shade)
+                    })
+                    .collect()
+            })
+            .collect();
+        let tiles: Vec<Tile> = MODELS
+            .iter()
+            .zip(&parts)
+            .map(|((_, share, colour), parts)| Tile::new(&[], *share, *colour).parts(parts))
+            .collect();
+        let keys_models = [
+            Swatch::new("Opus").paint(MODELS[0].2),
+            Swatch::new("Sonnet").paint(MODELS[1].2),
+            Swatch::new("Haiku").paint(MODELS[2].2),
+        ];
+        let models = Treemap::new(&tiles, palette)
+            .title("Per model")
+            .legend(&keys_models)
+            .border(true);
+        let mut next = || at.next().unwrap_or_default();
+        if wide {
+            days.draw(buf, next());
+            let (a, b) = halves(next());
+            area_chart.draw(buf, a);
+            first.draw(buf, b);
+            let (a, b) = halves(next());
+            projects.draw(buf, a);
+            models.draw(buf, b);
+        } else {
+            days.draw(buf, next());
+            if rows > 1 {
+                first.draw(buf, next());
+            }
+            if rows > 2 {
+                projects.draw(buf, next());
+            }
+            if rows > 3 {
+                models.draw(buf, next());
+            }
+            if rows > 4 {
+                area_chart.draw(buf, next());
+            }
+        }
+    }
+}
+
 fn words() -> Words {
     Words::new()
         .help("? help")
@@ -899,10 +1260,12 @@ fn assemble(stack: bool) -> Tui<Msg> {
             .group(accelerated("T", "ools"))
             .group_keys(&[Key::Char('t')])
             .screen(Section::new("Log"), Journal::new())
+            .screen(Section::new("Charts"), Charts::new())
     } else {
         tui.screen(Section::new("Home"), home)
             .screen(Section::new("What to do next").short("Next"), Next::new())
             .screen(Section::new("Log"), Journal::new())
+            .screen(Section::new("Charts"), Charts::new())
     };
     let band = Paused {
         until: Arc::clone(&paused),

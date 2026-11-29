@@ -94,3 +94,10 @@ tape = "render/terminal/stack.tape"
 launch = "demo --stack"
 settle = "400ms"
 closure = { crossfade = 0.5 }
+
+[shots.charts]
+kind = "still"
+line = "The charts screen: stat tiles, sparklines and a track, a braille line chart with a band between two series, a stacked area, stacked and paired bars and a treemap"
+tape = "render/terminal/charts.tape"
+launch = "demo"
+settle = "400ms"

@@ -283,6 +283,19 @@ uses each on its own inside a screen or in a loop of its own:
 [the hourglass](#the-hourglass) and [the list](#the-list), each with its own
 part below.
 
+### Charts
+
+`pito_tui::chart` draws a `Sparkline`, a braille `LineChart` (dashed or
+filled series, end labels, the band between two series shaded), a stacked
+`AreaChart`, a `BarChart` (upright or horizontal, grouped or stacked), a
+`Treemap`, a `Stat` tile and a `Track` into any pane or list section. Bars
+and areas fill in block eighths, lines in braille dots; each has an optional
+title, legend, border and axes in the palette's accent or a `Ramp`. An
+unknown reading (`None`) is a gap and a known zero a floor, an empty chart
+says the app's `.empty(...)` words, labels never overlap at any width, and a
+steady frame allocates nothing. The demo's `4` key opens a screen with every
+one ([Charts](https://docs.pitomd.com/pito-tui/charts/)).
+
 ## Part of PITO MD
 
 pito-tui is the shell of the [PITO MD](https://pitomd.com) terminal apps, and
@@ -672,7 +685,8 @@ the accent), a 20,000-line log with find and copy (the Log tab), a time
 label kept fresh by a deadline, an app-wide key that swaps the palette, an
 app slot whose `ctrl+k` opens a "Go to" modal reaching a lock gate, a
 workspace switch under a takeover (ending in an epoch, a role and a toast),
-a paused band under the header and an alert, the header as a row stack
+a paused band under the header and an alert, a Charts screen with every
+chart kind (`4`), the header as a row stack
 (`--stack`), the monochrome palette (`--mono`), and the headless flags,
 `--capture DIR` and `--compare DIR` among them.
 
@@ -792,6 +806,14 @@ clock::Units::new(second, minute, hour, day) .year(..) .under(..) .now(..)   // 
 clock::span(Duration, &Units) -> "1m 2s", span_hours(..) -> "49h 3m", age(Duration, &Units) -> "3m",
   next_span(since, now), next_age(since, now)
 progress::bar(fraction, cells) -> "⣿⣿⣀⣀", meter(fraction, cells, &Ramp, track) -> Line (Ramp::load() teal-green-amber-red, Ramp::accent(&Palette), Ramp::new(&[Color])), percent(fraction), share(fraction, estimate) -> "≈57%", spinner(Duration), SPIN
+chart::Sparkline::new(&[Option<f64>], &Palette) .title .legend(&[Swatch]) .border .empty(words) .paint(Paint) .y_axis .range(lo, hi) .format(&dyn Fn(f64, &mut dyn Write)) .draw(buf, area)
+chart::LineChart::new(&[Series], &Palette) .bands(&[Between]) .x_labels(&[&str]) .y_axis .grid .smooth .range .format, plot(area), index_at(area, x)
+chart::Series::new(&[Option<f64>]) .paint .dashed .fill .end(label);  Between::new(first, second) .above(paint) .below(paint)
+chart::AreaChart::new(&[Series], &Palette) .x_labels .y_axis .most .format, plot(area), index_at(area, x)
+chart::BarChart::new(&[Group::new(name, &[Option<f64>])], &Palette) .keys(&[Swatch]) .horizontal .stacked .values .words .y_axis .most .format, bar_at(area, x, y)
+chart::Treemap::new(&[Tile::new(lines, weight, Color).parts(&[Tile])], &Palette) .gap .tall, tile_at(area, x, y)
+chart::Stat::new(labels, values, &Palette) .foot(words) .style(Style);  chart::Track::new(stops, at, &Palette) .before .knob .after
+chart::Swatch::new(word) .mark(glyph) .paint(Paint);  chart::Paint::{Accent, Style(Style), Ramp(Ramp)}
 
 capture::Walk::new() .sizes([(w, h)]) .screens(bool) .script(Script::new(name, [KeyEvent]) .loading() .at(Duration))
 capture::capture(dir, &Walk, Fn() -> Tui<E>) -> io::Result<frames>
