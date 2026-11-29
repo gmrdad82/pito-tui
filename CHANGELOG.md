@@ -4,6 +4,15 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## v3.0.0 — 2026-11-29
+
+### Added
+
+- `pito_tui::chart` draws charts into any pane or list section: a `Sparkline`; a braille `LineChart` with up to eight series, each solid or dashed, filled below or not, with an end label, and `Between` shading the band between two series in one paint where the first is above and another where it is below; a stacked `AreaChart`; a `BarChart`, upright or horizontal, grouped or stacked, with value labels and the legend word after them; a `Treemap` of weighted tiles with parts inside each; a `Stat` tile that picks the longest label, value and foot that fit; and a `Track` of stops with the current one marked. Bars and areas fill in block eighths and lines in braille dots, so a chart reads finer than its cells.
+- Every chart takes an optional title, legend (`Swatch`), rounded border and axes, in the palette's accent, any style or a `Ramp` as a gradient (`Paint`), and a `.format` for its numbers. A reading is `Option<f64>`: an unknown one is a gap and a known zero a floor, never the same thing, and an empty chart says the app's `.empty(...)` words. The legend drops keys before it touches the title, x labels skip until a space stays between them and y labels keep a row each, from a 36-column phone to a 4K terminal, and a steady frame allocates nothing.
+- `LineChart::index_at`, `AreaChart::index_at`, `BarChart::bar_at` and `Treemap::tile_at` give the reading, bar or tile under a cell, for tooltips and clicks.
+- The demo gains a Charts screen on `4` with every chart kind, the docs a Charts page and the agent skill a `charts.md` guide.
+
 ## v2.9.0 — 2026-11-24
 
 ### Added
