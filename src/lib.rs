@@ -2,6 +2,7 @@
 
 pub mod activity;
 pub mod capture;
+pub mod chart;
 mod chrome;
 pub mod clock;
 pub mod command;

@@ -130,6 +130,14 @@ clock::Units::new(second, minute, hour, day) .year(..) .under(..) .now(..)   // 
 clock::span(Duration, &Units) -> "1m 2s", span_hours(..) -> "49h 3m", age(Duration, &Units) -> "3m",
   next_span(since, now), next_age(since, now)
 progress::bar(fraction, cells) -> "⣿⣿⣀⣀", meter(fraction, cells, &Ramp, track) -> Line (Ramp::load() teal-green-amber-red, Ramp::accent(&Palette), Ramp::new(&[Color])), percent(fraction), share(fraction, estimate) -> "≈57%", spinner(Duration), SPIN
+chart::Sparkline::new(&[Option<f64>], &Palette) .title .legend(&[Swatch]) .border .empty(words) .paint(Paint) .y_axis .range(lo, hi) .format(&dyn Fn(f64, &mut dyn Write)) .draw(buf, area)
+chart::LineChart::new(&[Series], &Palette) .bands(&[Between]) .x_labels(&[&str]) .y_axis .grid .smooth .range .format, plot(area), index_at(area, x)
+chart::Series::new(&[Option<f64>]) .paint .dashed .fill .end(label);  Between::new(first, second) .above(paint) .below(paint)
+chart::AreaChart::new(&[Series], &Palette) .x_labels .y_axis .most .format, plot(area), index_at(area, x)
+chart::BarChart::new(&[Group::new(name, &[Option<f64>])], &Palette) .keys(&[Swatch]) .horizontal .stacked .values .words .y_axis .most .format, bar_at(area, x, y)
+chart::Treemap::new(&[Tile::new(lines, weight, Color).parts(&[Tile])], &Palette) .gap .tall, tile_at(area, x, y)
+chart::Stat::new(labels, values, &Palette) .foot(words) .style(Style);  chart::Track::new(stops, at, &Palette) .before .knob .after
+chart::Swatch::new(word) .mark(glyph) .paint(Paint);  chart::Paint::{Accent, Style(Style), Ramp(Ramp)}
 
 capture::Walk::new() .sizes([(w, h)]) .screens(bool) .script(Script::new(name, [KeyEvent]) .loading() .at(Duration))
 capture::capture(dir, &Walk, Fn() -> Tui<E>) -> io::Result<frames>
