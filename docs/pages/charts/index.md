@@ -16,7 +16,7 @@ cell), so a chart reads finer than its cells.
 Every chart has an optional title, legend, rounded border and axes, takes its
 colours from the palette (the accent by default, or any `Ramp` as a
 gradient), and draws only what fits: the legend drops keys before it touches
-the title, x labels skip until a space stays between them, and y labels keep
+a title too long ends on a whole word and `…`, x labels skip until two cells stay between them, and y labels keep
 a row each. Like the rest of the shell it has no words of its own.
 
 - **A reading is `Option<f64>`.** `None` (or NaN) is unknown and drawn as a
@@ -32,9 +32,9 @@ a row each. Like the rest of the shell it has no words of its own.
 | `Sparkline` | One series in lower eighths, the newest readings when there are more than columns; one row or many, an inline title on one row, a low and high label on `.y_axis(true)` |
 | `LineChart` | Up to eight braille series, smooth or straight, each solid or `.dashed`, with `.fill` under it and an `.end` label beside its last reading; `Between` shades the band between two series in one paint where the first is above and another where it is below; `.grid`, `.x_labels`, `.range`, `.format` |
 | `AreaChart` | Up to eight series stacked in lower eighths, the cell where one series meets the next drawn in both colours |
-| `BarChart` | Upright or `.horizontal`, grouped or `.stacked`, a `Swatch` per bar index for its paint and legend, `.values` labels with the swatch word on `.words` |
-| `Treemap` | Weighted tiles, each with optional parts, laid along the longer side, with lines of text inside each tile in an ink that reads on it |
-| `Stat` | A boxed number with a label and a foot, each given as words from longest to shortest so the longest that fits is drawn |
+| `BarChart` | Upright or `.horizontal`, grouped or `.stacked`, a `Swatch` per bar index for its paint and legend, `.values` labels with the swatch word on `.words`; upright bars widen and spread across the whole plot |
+| `Treemap` | Weighted tiles, each with optional parts, laid along the longer side, with lines of text inside each tile in an ink that reads on it. A line too wide for its tile first drops its trailing parts (`Opus · high` to `Opus`), then ends in `…`; a line that is a figure is drawn whole or not at all |
+| `Stat` | A boxed number with a label and a foot, each given as words from longest to shortest so the longest that fits is drawn. A foot too long for the bottom border moves under the value when a free row there holds it whole, and is dropped otherwise |
 | `Track` | A row of stops with the current one marked: a limit or a setting |
 
 ## A line chart

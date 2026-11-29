@@ -90,6 +90,25 @@ fn split(tiles: &[Tile<'_>], area: Rect, gap: u16, tall: u16, mut each: impl FnM
     });
 }
 
+const SEPARATORS: [&str; 7] = [" · ", " | ", " — ", " – ", " - ", " / ", " ("];
+
+fn short(line: &str, room: usize) -> &str {
+    let mut kept = line;
+    while text::cells(kept) > room {
+        match SEPARATORS.iter().filter_map(|s| kept.rfind(s)).max() {
+            Some(at) if at > 0 => kept = kept[..at].trim_end(),
+            _ => break,
+        }
+    }
+    kept
+}
+
+fn figure(line: &str) -> bool {
+    line.chars()
+        .find(|c| c.is_alphanumeric())
+        .is_some_and(char::is_numeric)
+}
+
 impl<'a> Treemap<'a> {
     pub fn new(tiles: &'a [Tile<'a>], palette: &Palette) -> Self {
         Treemap {
@@ -170,15 +189,20 @@ impl<'a> Treemap<'a> {
                     style
                 };
                 let y = rect.y + i as u16;
-                match text::cut(line, room.saturating_sub(1)).filter(|_| text::cells(line) > room) {
-                    Some(kept) if room > 1 => {
-                        let (end, _) = buf.set_stringn(rect.x + 1, y, kept, room - 1, ink);
-                        buf.set_stringn(end, y, "…", 1, ink);
-                    }
-                    Some(_) => {}
-                    None => {
-                        buf.set_stringn(rect.x + 1, y, line, room, ink);
-                    }
+                if text::cells(line) <= room {
+                    buf.set_stringn(rect.x + 1, y, line, room, ink);
+                    continue;
+                }
+                let line = short(line, room);
+                let spare = room + 1;
+                if text::cells(line) <= spare {
+                    buf.set_stringn(rect.x + 1, y, line, spare, ink);
+                } else if !figure(line)
+                    && room > 1
+                    && let Some(kept) = text::cut(line, room - 1).filter(|kept| !kept.is_empty())
+                {
+                    let (end, _) = buf.set_stringn(rect.x + 1, y, kept, room - 1, ink);
+                    buf.set_stringn(end, y, "…", 1, ink);
                 }
             }
         });

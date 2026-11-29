@@ -119,6 +119,7 @@ pub(crate) struct Chrome<'a> {
 }
 
 pub(crate) const LEGEND_GAP: usize = 2;
+const LABEL_GAP: u16 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Heading {
@@ -195,13 +196,16 @@ impl Chrome<'_> {
         let pad = u16::from(self.border);
         if fit.title.1 > 0 {
             let width = fit.title.1.saturating_sub(pad * 2);
-            let (kept, _) = text::split(self.title, usize::from(width));
+            let (kept, cut) = whole(self.title, usize::from(width));
             let mut at = x;
             if self.border {
                 buf.set_string(at, y, " ", palette.title);
                 at += 1;
             }
-            let (end, _) = buf.set_stringn(at, y, kept, usize::from(width), palette.title);
+            let (mut end, _) = buf.set_stringn(at, y, kept, usize::from(width), palette.title);
+            if cut {
+                end = buf.set_stringn(end, y, "…", 1, palette.title).0;
+            }
             if self.border {
                 buf.set_string(end, y, " ", palette.title);
             }
@@ -269,6 +273,20 @@ macro_rules! chrome_setters {
     };
 }
 pub(crate) use chrome_setters;
+
+fn whole(title: &str, width: usize) -> (&str, bool) {
+    if text::cells(title) <= width {
+        return (title, false);
+    }
+    let (head, _) = text::split(title, width.saturating_sub(1));
+    let ends_a_word = title[head.len()..].starts_with(' ');
+    let head = match head.rfind(' ') {
+        Some(at) if !ends_a_word => &head[..at],
+        _ => head,
+    };
+    let head = head.trim_end_matches([' ', ',', ':', ';', '·', '-']);
+    (head, width > 0)
+}
 
 pub(crate) struct Small {
     bytes: [u8; 48],
@@ -497,7 +515,7 @@ pub(crate) fn x_stride(labels: &[&str], spacing: f64) -> usize {
     if spacing <= 0.0 {
         return labels.len().max(1);
     }
-    ((widest + 1.0) / spacing).ceil().max(1.0) as usize
+    ((widest + LABEL_GAP as f64) / spacing).ceil().max(1.0) as usize
 }
 
 pub(crate) fn x_labels(
@@ -525,7 +543,7 @@ pub(crate) fn x_labels(
             continue;
         }
         buf.set_string(x, y, label, palette.muted);
-        edge = x.saturating_sub(1);
+        edge = x.saturating_sub(LABEL_GAP);
     }
 }
 
@@ -593,6 +611,18 @@ mod tests {
         let mut out = Small::new();
         let _ = out.write_str(&"é".repeat(40));
         assert_eq!(out.as_str().chars().count(), 24);
+    }
+
+    #[test]
+    fn a_title_too_long_ends_on_a_whole_word() {
+        let title = "Spent against your usual model, per day";
+        assert_eq!(whole(title, 39), (title, false));
+        assert_eq!(
+            whole(title, 38),
+            ("Spent against your usual model, per", true)
+        );
+        assert_eq!(whole(title, 35), ("Spent against your usual model", true));
+        assert_eq!(whole("Reads", 4), ("Rea", true));
     }
 
     #[test]

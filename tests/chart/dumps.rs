@@ -215,6 +215,44 @@ fn a_stat_picks_the_longest_words_that_fit() {
 }
 
 #[test]
+fn a_stat_foot_too_long_for_the_border_moves_under_the_value_or_drops_whole() {
+    let draw = |width: u16, height: u16| {
+        shot(width, height, |buf, area| {
+            Stat::new(&["Saved"], &["$128"], &palette())
+                .foot(&["vs your usual"])
+                .draw(buf, area)
+        })
+    };
+    let under = draw(16, 5);
+    assert!(under[3].contains("vs your usual"), "{under:#?}");
+    assert!(!under[4].contains("vs"), "{under:#?}");
+    for lines in [draw(14, 5), draw(16, 3)] {
+        let text = lines.join("\n");
+        assert!(!text.contains("vs") && !text.contains("usual"), "{text}");
+    }
+}
+
+#[test]
+fn a_treemap_drops_a_trailing_part_before_it_cuts_a_label() {
+    let draw = |width: u16| {
+        let tiles = [Tile::new(&["Opus · high", "$36.60"], 1.0, Color::Red)];
+        shot(width, 2, |buf, area| {
+            Treemap::new(&tiles, &palette()).draw(buf, area)
+        })
+    };
+    assert_eq!(draw(13)[0].trim(), "Opus · high");
+    assert_eq!(draw(8)[0].trim(), "Opus");
+    assert_eq!(draw(5)[0].trim(), "Opus");
+    assert_eq!(draw(5)[1].trim(), "");
+    assert_eq!(draw(4)[0].trim(), "");
+    let long = [Tile::new(&["Sonnet · high"], 1.0, Color::Red)];
+    let cut = shot(6, 1, |buf, area| {
+        Treemap::new(&long, &palette()).draw(buf, area)
+    });
+    assert_eq!(cut[0].trim(), "So…");
+}
+
+#[test]
 fn a_track_marks_the_stop_it_is_on() {
     let lines = shot(10, 1, |buf, area| {
         Track::new(8, Some(3), &palette()).draw(buf, area)
