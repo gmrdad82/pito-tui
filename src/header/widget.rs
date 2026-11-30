@@ -262,6 +262,22 @@ impl<'a> Header<'a> {
         bar.hit(tabs, column, row)
     }
 
+    pub(crate) fn status_at(&self, area: Rect) -> Option<Rect> {
+        let (line, title) = (self.rows(area).title?, self.title?);
+        if self.right == Slot::Empty || self.right.width() == 0 {
+            return None;
+        }
+        let wide = text::width(title).saturating_add(2).min(line.width);
+        let start = line.x.saturating_add((line.width - wide) / 2);
+        let side = start.saturating_sub(line.x).saturating_sub(2);
+        if side < SIDE_MIN {
+            return None;
+        }
+        let shown = self.right.width().min(side - 2);
+        let x = line.right().saturating_sub(shown.saturating_add(2));
+        Some(Rect::new(x, line.y, shown, 1))
+    }
+
     fn has_facts(&self) -> bool {
         self.facts.parts().iter().any(|fact| !fact.text.is_empty())
     }

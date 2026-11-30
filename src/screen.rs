@@ -105,6 +105,8 @@ pub trait Screen<E>: Any {
         self.status().into_iter().collect()
     }
 
+    fn status_clicked(&mut self, _cx: &mut Cx<'_, E>) {}
+
     fn badge(&self) -> &[Span] {
         &[]
     }

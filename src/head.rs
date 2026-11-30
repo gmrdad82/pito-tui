@@ -222,6 +222,23 @@ pub(crate) struct Rule<'a, M> {
 }
 
 impl<M: AsRef<str>> Rule<'_, M> {
+    pub(crate) fn status(&self, line: Rect) -> Option<Rect> {
+        if line.width == 0 || line.height == 0 || spans_width(self.right) == 0 {
+            return None;
+        }
+        let wide = drawn_width(self.middle, line.width.saturating_sub(2))
+            .saturating_add(2)
+            .min(line.width);
+        let start = line.x.saturating_add((line.width - wide) / 2);
+        let side = start.saturating_sub(line.x).saturating_sub(2);
+        if side < SIDE_MIN {
+            return None;
+        }
+        let shown = drawn_width(self.right, side - 2);
+        let x = line.right().saturating_sub(shown.saturating_add(2));
+        Some(Rect::new(x, line.y, shown, 1))
+    }
+
     pub(crate) fn draw(&self, buf: &mut Buffer, line: Rect) {
         let Some(mut pen) = Pen::new(buf, line, line.x) else {
             return;

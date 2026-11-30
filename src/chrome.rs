@@ -234,7 +234,12 @@ impl<E: Send + 'static> Tui<E> {
         fill(buf, &screen.facts())
     }
 
-    fn right(&self, index: usize, room: u16, buf: &mut Vec<(String, Style)>) -> usize {
+    fn right(
+        &self,
+        index: usize,
+        room: u16,
+        buf: &mut Vec<(String, Style)>,
+    ) -> (usize, usize, usize) {
         let (app, screen) = self.sides(index);
         let mut badge = app.badge();
         if badge.iter().all(|(text, _)| text.is_empty()) {
@@ -250,15 +255,18 @@ impl<E: Send + 'static> Tui<E> {
             room
         };
         let mut status = app.status_parts(room);
+        let mut owner = self.app_slot().unwrap_or(index);
         if status.iter().all(|(text, _)| text.is_empty()) {
             status = screen.status_parts(room);
+            owner = index;
         }
         let mut used = 0;
         for (text, style) in &status {
             put(buf, &mut used, text, *style);
         }
+        let words = used;
         if !shown {
-            return used;
+            return (used, owner, words);
         }
         if status.iter().any(|(text, _)| !text.is_empty()) {
             put(buf, &mut used, " ", Style::new());
@@ -266,7 +274,7 @@ impl<E: Send + 'static> Tui<E> {
         for (text, style) in badge {
             put(buf, &mut used, text, *style);
         }
-        used
+        (used, owner, words)
     }
 
     pub(crate) fn header<'a>(
@@ -407,6 +415,22 @@ impl<E: Send + 'static> Tui<E> {
         .draw(buf, line);
     }
 
+    fn rule_status(
+        &self,
+        line: Rect,
+        left: &[(String, Style)],
+        right: &[(String, Style)],
+    ) -> Option<Rect> {
+        Rule {
+            rule: self.drawn.rule,
+            base: self.drawn.title,
+            middle: &self.title,
+            left,
+            right,
+        }
+        .status(line)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn stack(
         &self,
@@ -439,6 +463,7 @@ impl<E: Send + 'static> Tui<E> {
             match row {
                 Row::Title => {
                     self.title_rule(buf, at, &self.title, left, status);
+                    rows.push((Row::Title, at));
                 }
                 Row::Groups => {
                     let groups = self.model.groups.len();
@@ -652,6 +677,7 @@ impl<E: Send + 'static> Tui<E> {
         self.follow();
         self.word_quit();
         self.rows.clear();
+        self.said = None;
         self.head_span = Rect::default();
         self.foot = Rect::default();
         if self.out.takeover.is_some() {
@@ -677,8 +703,12 @@ impl<E: Send + 'static> Tui<E> {
         let left_used = self.left(index, room, &mut left_parts);
         let left = &left_parts[..left_used];
         let mut parts = std::mem::take(&mut self.right_parts);
-        let used = self.right(index, room, &mut parts);
+        let (used, owner, words) = self.right(index, room, &mut parts);
         let status = &parts[..used];
+        let spoken = parts[..words]
+            .iter()
+            .fold(0u16, |sum, (text, _)| sum.saturating_add(self::width(text)));
+        let mut said = None;
         let mut rows = std::mem::take(&mut self.rows);
         let line = Rect::new(area.x + layout.side, area.y + layout.top, width, 1);
         let mut below;
@@ -700,6 +730,10 @@ impl<E: Send + 'static> Tui<E> {
                     status,
                     &mut rows,
                 );
+                said = rows
+                    .iter()
+                    .find(|(kind, _)| *kind == Row::Title)
+                    .and_then(|(_, at)| self.rule_status(*at, left, status));
             }
             self.top = Rect::default();
         } else {
@@ -711,6 +745,7 @@ impl<E: Send + 'static> Tui<E> {
                 header.height().min(bottom.saturating_sub(line.y)),
             );
             let dropped = header.height() == header.facts_pairs(&[]).height();
+            said = header.status_at(top);
             frame.render_widget(header, top);
             self.top = top;
             below = top.bottom();
@@ -733,6 +768,13 @@ impl<E: Send + 'static> Tui<E> {
             }
         }
         self.rows = rows;
+        self.said = said
+            .map(|at| Rect {
+                width: at.width.min(spoken),
+                ..at
+            })
+            .filter(|at| at.width > 0)
+            .map(|at| (at, owner));
         self.head_span = Rect::new(line.x, line.y, width, below.saturating_sub(line.y));
         self.right_parts = parts;
         self.left_parts = left_parts;

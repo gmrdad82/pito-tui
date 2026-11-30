@@ -18,6 +18,7 @@ Tui::new("demo", VERSION, accent)
   higher `.rank(n)` dropped first, `.pinned()` stays), `status_parts(room)`, `lead(room)`,
   `badge()`, `notice`, `Cx::say(text, tone)`. `fact_spans()` and `hint_list()` are the
   borrowed forms that allocate nothing on a steady frame.
+- With mouse capture on, a left click on the status words calls `status_clicked(cx)` on the screen (or app screen) that gave them, e.g. to open a picker; never while a layer, pick, confirm or the keys sheet is open.
 - Drill in: return the opened name from `crumb`; the nav's back key calls `back`.
 - Loading: `load` returns the read as a closure, `loaded` takes the answer from the app's
   enum; the shell tracks the generation and drops late answers. The hourglass shows meanwhile.

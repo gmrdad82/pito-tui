@@ -150,6 +150,7 @@ pub struct Tui<E> {
     pub(crate) content: Rect,
     pub(crate) top: Rect,
     pub(crate) head_span: Rect,
+    pub(crate) said: Option<(Rect, usize)>,
     pub(crate) foot: Rect,
     pub(crate) rows: Vec<(Row, Rect)>,
     pub(crate) right_parts: Vec<(String, Style)>,
@@ -235,6 +236,7 @@ impl<E: Send + 'static> Tui<E> {
             content: Rect::default(),
             top: Rect::default(),
             head_span: Rect::default(),
+            said: None,
             foot: Rect::default(),
             rows: Vec::new(),
             right_parts: Vec::new(),
@@ -1134,6 +1136,14 @@ impl<E: Send + 'static> Tui<E> {
         let Some(index) = self.current() else {
             return Flow::Stay;
         };
+        if down
+            && !self.gated
+            && let Some((at, owner)) = self.said
+            && at.contains((column, row).into())
+        {
+            self.call(owner, |screen, cx| screen.status_clicked(cx));
+            return self.apply();
+        }
         if down && !self.gated && self.head.is_some() {
             let hit = self
                 .rows

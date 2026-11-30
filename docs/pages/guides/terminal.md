@@ -31,7 +31,9 @@ A panic on a worker thread leaves the running app alone.
 
 With mouse capture on, the shell reads every mouse event before a screen
 does. A click on a header tab or group goes there from every screen, an open
-overlay included. A click, hover or wheel turn on the header or the footer
+overlay included. A left click on the status words at the right of the title
+rule calls `Screen::status_clicked` on the screen that gave them, the app
+screen when its words are the ones shown. A click, hover or wheel turn on the header or the footer
 never reaches `Screen::mouse`, so a screen that takes the mouse for its own
 rows gets only what lands in its area (a drag or release that started there
 still follows it out). While a `Pick` is open, a click on one of its rows
