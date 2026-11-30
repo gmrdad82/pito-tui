@@ -149,6 +149,8 @@ pub struct Tui<E> {
     after: Option<DrawHook>,
     pub(crate) content: Rect,
     pub(crate) top: Rect,
+    pub(crate) head_span: Rect,
+    pub(crate) foot: Rect,
     pub(crate) rows: Vec<(Row, Rect)>,
     pub(crate) right_parts: Vec<(String, Style)>,
     pub(crate) left_parts: Vec<(String, Style)>,
@@ -232,6 +234,8 @@ impl<E: Send + 'static> Tui<E> {
             after: None,
             content: Rect::default(),
             top: Rect::default(),
+            head_span: Rect::default(),
+            foot: Rect::default(),
             rows: Vec::new(),
             right_parts: Vec::new(),
             left_parts: Vec::new(),
@@ -1119,11 +1123,17 @@ impl<E: Send + 'static> Tui<E> {
         if self.out.takeover.is_some() || !self.out.modals.is_empty() || self.panel.is_open() {
             return Flow::Stay;
         }
+        let (column, row) = (mouse.column, mouse.row);
+        let down = mouse.kind == MouseEventKind::Down(MouseButton::Left);
+        if self.out.picking.is_some() {
+            return self.pick_at(down, column, row);
+        }
+        if self.out.asking.is_some() || self.quit.asking().is_some() {
+            return Flow::Stay;
+        }
         let Some(index) = self.current() else {
             return Flow::Stay;
         };
-        let (column, row) = (mouse.column, mouse.row);
-        let down = mouse.kind == MouseEventKind::Down(MouseButton::Left);
         if down && !self.gated && self.head.is_some() {
             let hit = self
                 .rows
@@ -1148,8 +1158,32 @@ impl<E: Send + 'static> Tui<E> {
             }
             return self.apply();
         }
+        if self.on_chrome(mouse) {
+            return Flow::Stay;
+        }
         let area = self.content;
         self.call(index, |screen, cx| screen.mouse(mouse, area, cx));
+        self.apply()
+    }
+
+    fn on_chrome(&self, mouse: MouseEvent) -> bool {
+        if matches!(mouse.kind, MouseEventKind::Drag(_) | MouseEventKind::Up(_)) {
+            return false;
+        }
+        let at = Position::new(mouse.column, mouse.row);
+        self.head_span.contains(at) || self.foot.contains(at)
+    }
+
+    fn pick_at(&mut self, down: bool, column: u16, row: u16) -> Flow {
+        let Some(picking) = self.out.picking.as_ref() else {
+            return Flow::Stay;
+        };
+        let Some(choice) = picking.pick.hit(column, row).filter(|_| down) else {
+            return Flow::Stay;
+        };
+        let screen = picking.screen;
+        self.out.picking = None;
+        self.call(screen, |screen, cx| screen.picked(Some(choice), cx));
         self.apply()
     }
 
@@ -1198,7 +1232,7 @@ impl<E: Send + 'static> Tui<E> {
                 hit.and_then(|group| self.model.groups.get(group).copied())
                     .is_some_and(|heading| self.model.go_heading(heading))
             }
-            Row::Sections if self.open.is_none() && self.model.nav.depth() == 0 => {
+            Row::Sections => {
                 let group = self.model.nav.place().group;
                 let tail = self.tail();
                 let hit = self.section_labels(&tail).hit(line, column);

@@ -652,6 +652,8 @@ impl<E: Send + 'static> Tui<E> {
         self.follow();
         self.word_quit();
         self.rows.clear();
+        self.head_span = Rect::default();
+        self.foot = Rect::default();
         if self.out.takeover.is_some() {
             self.draw_takeover(frame, area);
             return;
@@ -731,6 +733,7 @@ impl<E: Send + 'static> Tui<E> {
             }
         }
         self.rows = rows;
+        self.head_span = Rect::new(line.x, line.y, width, below.saturating_sub(line.y));
         self.right_parts = parts;
         self.left_parts = left_parts;
         self.fact_parts = fact_parts;
@@ -785,6 +788,7 @@ impl<E: Send + 'static> Tui<E> {
         let floor_line = bottom.saturating_sub(height);
         let place = Rect::new(line.x, floor_line, width, height);
         frame.render_widget(footer, place);
+        self.foot = place;
         if again.is_some()
             && self.lit_again
             && (screen.input().is_some() || self.out.asking.is_some())

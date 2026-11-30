@@ -25,6 +25,7 @@ pub struct Pick {
     pub(crate) cancel: &'static [Key],
     columns: Vec<Column<'static>>,
     full: bool,
+    at: Rect,
 }
 
 impl Pick {
@@ -46,6 +47,7 @@ impl Pick {
             cancel: CANCEL,
             columns: Vec::new(),
             full: false,
+            at: Rect::default(),
         }
     }
 
@@ -79,6 +81,10 @@ impl Pick {
         self
     }
 
+    pub(crate) fn hit(&self, column: u16, row: u16) -> Option<usize> {
+        self.rows.hit(self.at, false, column, row)
+    }
+
     fn laid(&self, count: usize) -> Vec<Column<'static>> {
         if !self.columns.is_empty() {
             return self.columns.clone();
@@ -106,6 +112,7 @@ impl Pick {
         let columns = self.laid(count);
         let view = palette.view(&mut self.rows, &columns).header(false);
         frame.render_widget(view, list);
+        self.at = list;
     }
 
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, palette: &Palette) {
@@ -147,6 +154,7 @@ impl Pick {
         let columns = self.laid(count);
         let view = palette.view(&mut self.rows, &columns).header(false);
         frame.render_widget(view, inner);
+        self.at = inner;
     }
 }
 
