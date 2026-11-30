@@ -4,7 +4,11 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
-## Next
+## v3.0.3 — 2026-11-30
+
+### Added
+
+- A left click on the header's status words calls the new `Screen::status_clicked(cx)` on the screen that gave them, the app screen when its words are shown, from every tab and in both header modes; it does nothing by default, and nothing calls it while a layer, pick, confirm, the quit guard or the keys sheet is open.
 
 ### Fixed
 
