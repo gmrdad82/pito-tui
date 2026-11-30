@@ -4,6 +4,14 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## Next
+
+### Fixed
+
+- A click on a header tab switches to it from every screen, an open overlay included; the tabs an overlay leaves showing took no click before.
+- A click, hover or wheel turn on the header or the footer no longer reaches `Screen::mouse`, so a screen that takes the mouse for its own rows never acts on one.
+- A click on a `Pick` row picks it, and while a pick, a confirm or the quit guard is open nothing under it hears the mouse.
+
 ## v3.0.2 — 2026-11-29
 
 ### Added

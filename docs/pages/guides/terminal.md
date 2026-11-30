@@ -29,6 +29,17 @@ on, and turns exactly those off again:
 
 A panic on a worker thread leaves the running app alone.
 
+With mouse capture on, the shell reads every mouse event before a screen
+does. A click on a header tab or group goes there from every screen, an open
+overlay included. A click, hover or wheel turn on the header or the footer
+never reaches `Screen::mouse`, so a screen that takes the mouse for its own
+rows gets only what lands in its area (a drag or release that started there
+still follows it out). While a `Pick` is open, a click on one of its rows
+picks it and nothing under it moves; while a modal, a confirm or the quit
+guard is open, nothing under it hears the mouse. Leave capture on for the
+whole run: an app that turns it off on some screens loses header clicks
+there.
+
 On the alternate screen (not on Windows), `Term` also pushes the keyboard
 event-type flags and turns off the terminal's alternate scroll, and undoes
 both before it leaves that screen. Where the terminal honours alternate
