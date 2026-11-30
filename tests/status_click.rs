@@ -96,7 +96,11 @@ fn a_click_on_the_status_words_reaches_the_screen_that_gave_them_from_each_tab()
         for (index, name) in TABS.iter().enumerate() {
             let (mut tui, clicks) = app(stacked, None);
             tui.go(index);
-            let word = if index == 0 { "all cards" } else { "whole board" };
+            let word = if index == 0 {
+                "all cards"
+            } else {
+                "whole board"
+            };
             for spot in words(&mut tui, word) {
                 tui.mouse(click(spot));
             }
