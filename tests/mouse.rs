@@ -155,18 +155,13 @@ fn heard(app: &App) -> usize {
 #[test]
 fn a_click_on_each_tab_switches_to_it_from_every_screen_in_both_headers() {
     for stacked in [false, true] {
-        for from in 0..TABS.len() {
+        for (from, start) in TABS.iter().enumerate() {
             for (to, name) in TABS.iter().enumerate() {
                 let mut app = app(stacked);
                 app.tui.go(from);
                 let spot = tab(&mut app, name);
                 app.tui.mouse(click(spot));
-                assert_eq!(
-                    on(&app),
-                    Some(to),
-                    "stacked {stacked}: {} to {name}",
-                    TABS[from]
-                );
+                assert_eq!(on(&app), Some(to), "stacked {stacked}: {start} to {name}");
                 assert_eq!(heard(&app), 0, "the screen heard a header click");
             }
         }
