@@ -33,7 +33,7 @@ Read the matching in-repo doc before changing the area:
 
 ## Critical rules
 
-- **Rules live in `AGENTS.md`.** Its Speed section outranks any brief or plan: while working run the quick check, not the full suite, no GPU or heavy tests, no re-rendered goldens or media unless the maintainer asks, fix forward.
+- **Rules live in `AGENTS.md`.** Its Speed section outranks any brief or plan: while working run the quick check, not the full suite, no GPU or heavy tests, no re-rendered goldens or media unless the maintainer asks, fix forward. A release runs the full gate (Release steps).
 - **Never open the TUI on a desktop session.** Draw it headless (`--dump WxH`, `Tui::shot`, `--bench`). Anything that can crash runs under `prlimit --core=1:1 -- timeout <secs>`.
 - **Generic building blocks only, no words of the shell's own, drawing reads the loop's moment.** An app's gap enters already rewritten as a general primitive (`AGENTS.md`).
 - **A steady frame allocates nothing.** The `tests/*_allocation.rs` fail on a new allocation in a draw path.
@@ -47,7 +47,7 @@ Read the matching in-repo doc before changing the area:
 | Command | What it does |
 | --- | --- |
 | `bin/gate --fast` | the quick check: `cargo fmt --check`, clippy with all features and `-D warnings`, then only the tests for what changed against local `main` (touched test targets and modules, doctests when `src/`, `README.md` or `docs/pages/` changed, everything when `Cargo.toml`, `Cargo.lock` or `bin/gate` changed, none when nothing testable changed) |
-| `bin/gate` | the full check: fmt, clippy, every nextest test, doctests and `cargo build --release --example demo`; only when the maintainer asks, and macOS takes `--fast` only |
+| `bin/gate` | the full check: fmt, clippy, every nextest test, doctests and `cargo build --release --example demo`; at a release (Release steps) or when the maintainer asks, and macOS takes `--fast` only |
 | `cargo fmt`, `cargo clippy --all-targets --all-features -- -D warnings` | format and lint what you changed |
 | `cargo nextest run --all-features -E 'binary(quit)'` | one test target by name (`kind(lib)` for the inline unit tests); `cargo nextest --help` |
 | `cargo test --all-features --doc` | the doctests: README, each module's `README.md` and the pages `src/` includes |
@@ -62,19 +62,22 @@ The scripts in `bin/` have no `--help`; read them. Each other tool's `--help` is
 
 ## How work goes
 
-- Small changes go straight onto `main`. A Dispatch piece runs in its own git worktree on a `dispatch/<slug>` branch: commit there, run the quick check on the final commit, then merge the branch into `main` locally from the main checkout. Push only when the maintainer says so.
+- Small changes go straight onto `main`. A Dispatch piece runs in its own git worktree on a `dispatch/<slug>` branch: commit there, run the quick check on the final commit, then merge the branch into `main` locally from the main checkout. A merge does not push; a release does (Release steps).
 - Commit subjects say what changed for the user in a plain sentence (`git log` shows the voice); a release commit reads `pito-tui X.Y.Z: <what it brings>`.
 - Before a run that builds in a fresh worktree (no `target/`, so every dependency compiles), glance at `free -h`.
-- One next version holds everything planned; no intermediate releases. Semver as `CHANGELOG.md` states it: only a first-number change may break an app, the middle adds, the last fixes.
+- Semver as `CHANGELOG.md` states it: only a first-number change may break an app, the middle adds, the last fixes.
 
-## Release
+## Release steps
 
-Outward-facing: only on the maintainer's word.
+Run from the main checkout, on `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait bin/gate >tmp/release/gate.log 2>&1; echo $? >tmp/release/gate.exit`. A step that fails is fixed at its cause on `main` (a signed commit, staged by name) and the steps run again from the first; a test, allocation check or golden is never loosened to make it pass.
 
-1. `CHANGELOG.md`: a `## vX.Y.Z — YYYY-MM-DD` section with `### Added` or `### Fixed`, read like the entries below it.
-2. Bump `version` in `Cargo.toml` (building updates `Cargo.lock`) and the two `--tag vX.Y.Z` install lines in `README.md`; `docs/pages/install.md` takes `{{tag}}` and needs no edit.
-3. Quick check, commit `pito-tui X.Y.Z: ...`, signed tag `vX.Y.Z` with the message `pito-tui X.Y.Z`.
-4. A GitHub release named `pito-tui X.Y.Z` on that tag, its notes the changelog entry, with `bin/docs-bundle` output attached as `docs-vX.Y.Z.tar.gz`. Check the asset is there. `AGENTS.md` names the announce step that follows.
+1. **Full test suite and lint:** `bin/gate` under `setsid --wait`: `cargo fmt --check`, clippy with all features and `-D warnings`, every nextest test (the `_allocation` tests included), the doctests and `cargo build --release --example demo`, ending `full gate: green`. pito-tui has no GPU suite and no proofs.
+2. **Version and changelog, one commit:** the next X.Y.Z (Z by default) in `Cargo.toml` (`cargo build` moves `Cargo.lock`) and the two `--tag vX.Y.Z` install lines in `README.md` (`docs/pages/install.md` takes `{{tag}}`), and a `## vX.Y.Z — YYYY-MM-DD` section at the top of `CHANGELOG.md` with `### Added` or `### Fixed`, read like the entries below it; `cargo test --all-features --doc`, then commit `pito-tui X.Y.Z: <what it brings>`, signed, staged by name.
+3. **Signed tag:** `git tag -s vX.Y.Z -m "pito-tui X.Y.Z"` on that commit.
+4. **Push:** `git push origin main vX.Y.Z`.
+5. **Release and upload:** `bin/docs-bundle vX.Y.Z` (packs `tmp/docs-vX.Y.Z.tar.gz`), the changelog entry into `tmp/release/notes.md`, then `gh release create vX.Y.Z --verify-tag --title "pito-tui X.Y.Z" --notes-file tmp/release/notes.md tmp/docs-vX.Y.Z.tar.gz`; then the announce step `AGENTS.md` names.
+6. **Install here:** nothing is built to install: apps pin pito-tui by tag. The user skill on this machine is linked to this checkout's `skills/pito-tui` (`bin/link-skill`), so it is current once `main` is.
+7. **Read the live result back:** `gh release view vX.Y.Z --json name,assets` shows `pito-tui X.Y.Z` with `docs-vX.Y.Z.tar.gz` attached, and `git ls-remote --tags origin vX.Y.Z` names the tag.
 
 ## Known pitfalls
 
