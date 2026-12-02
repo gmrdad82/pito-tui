@@ -1,9 +1,9 @@
 use std::borrow::Cow;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::footer::{Edit, Hint, Input, InputBar, Key};
 use crate::list::{Cell, Column, Keys, List, Part as Piece, Row, Step};
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -24,6 +24,10 @@ const ROWS: u16 = 10;
 const NARROWEST: u16 = 24;
 const FIELD: u16 = 32;
 const LASTING: Duration = Duration::from_secs(3);
+pub const SLIDE: Duration = Duration::from_millis(180);
+const SHARE: u16 = 40;
+const WHEEL: usize = 3;
+const DRAWER_LEAST: u16 = 30;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -125,6 +129,8 @@ struct Choices {
     list: List,
     rows: u16,
     cut: u16,
+    fill: Option<u16>,
+    at: Rect,
 }
 
 impl Choices {
@@ -135,6 +141,8 @@ impl Choices {
             list: List::new().keys(Keys::new()),
             rows,
             cut: 0,
+            fill: None,
+            at: Rect::default(),
         };
         choices.sift("");
         choices
@@ -170,6 +178,9 @@ impl Choices {
     }
 
     fn height(&self) -> u16 {
+        if let Some(fill) = self.fill {
+            return fill;
+        }
         u16::try_from(self.shown.len())
             .unwrap_or(u16::MAX)
             .clamp(1, self.rows.max(1))
@@ -211,6 +222,92 @@ impl Part {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Side {
+    Left,
+    Right,
+    Bottom,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Dock {
+    side: Side,
+    share: u16,
+    since: Option<Instant>,
+    leaving: Option<Instant>,
+    now: Option<Instant>,
+    panel: Rect,
+    scroll: u16,
+    reach: u16,
+}
+
+impl Dock {
+    fn new(side: Side) -> Self {
+        Dock {
+            side,
+            share: SHARE,
+            since: None,
+            leaving: None,
+            now: None,
+            panel: Rect::default(),
+            scroll: 0,
+            reach: 0,
+        }
+    }
+
+    fn progress(&self) -> f32 {
+        let slid = |since: Instant| {
+            let now = self.now.unwrap_or(since);
+            (now.saturating_duration_since(since).as_secs_f32() / SLIDE.as_secs_f32())
+                .clamp(0.0, 1.0)
+        };
+        match (self.leaving, self.since) {
+            (Some(left), _) => 1.0 - slid(left).powi(3),
+            (None, Some(since)) => 1.0 - (1.0 - slid(since)).powi(3),
+            (None, None) => 1.0,
+        }
+    }
+
+    fn moving(&self) -> bool {
+        match (self.leaving, self.since) {
+            (Some(_), _) => true,
+            (None, Some(_)) => self.progress() < 1.0,
+            (None, None) => false,
+        }
+    }
+
+    fn gone(&self) -> bool {
+        self.leaving.is_some() && self.progress() <= 0.0
+    }
+
+    fn place(&self, area: Rect, cells: u16) -> Rect {
+        let full = |whole: u16, least: u16| {
+            let wanted = if cells > 0 {
+                cells
+            } else {
+                (u32::from(whole) * u32::from(self.share) / 100) as u16
+            };
+            wanted.max(least).min(whole)
+        };
+        let eased = |size: u16| ((f32::from(size) * self.progress()).round() as u16).max(1);
+        match self.side {
+            Side::Right => {
+                let size = eased(full(area.width, DRAWER_LEAST)).min(area.width);
+                Rect::new(area.right().saturating_sub(size), area.y, size, area.height)
+            }
+            Side::Left => {
+                let size = eased(full(area.width, DRAWER_LEAST)).min(area.width);
+                Rect::new(area.x, area.y, size, area.height)
+            }
+            Side::Bottom => {
+                let size = eased(full(area.height, 6)).min(area.height);
+                Rect::new(area.x, area.bottom().saturating_sub(size), area.width, size)
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Modal {
     pub(crate) id: u64,
@@ -224,6 +321,7 @@ pub struct Modal {
     pub(crate) hints: Vec<Hint<'static>>,
     filter: Option<(usize, usize)>,
     armed: Option<(usize, usize)>,
+    dock: Option<Dock>,
 }
 
 pub(crate) enum Outcome {
@@ -246,7 +344,60 @@ impl Modal {
             hints: Vec::new(),
             filter: None,
             armed: None,
+            dock: None,
         }
+    }
+
+    pub fn drawer(id: u64, title: impl Into<Cow<'static, str>>) -> Self {
+        let mut modal = Modal::new(id, title);
+        modal.dock = Some(Dock::new(Side::Right));
+        modal
+    }
+
+    pub fn side(mut self, side: Side) -> Self {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.side = side;
+        }
+        self
+    }
+
+    pub fn share(mut self, percent: u16) -> Self {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.share = percent.clamp(10, 100);
+        }
+        self
+    }
+
+    pub fn is_drawer(&self) -> bool {
+        self.dock.is_some()
+    }
+
+    pub(crate) fn moment(&mut self, now: Instant) {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.now = Some(dock.now.map_or(now, |was| was.max(now)));
+            if dock.since.is_none() {
+                dock.since = dock.now;
+            }
+        }
+    }
+
+    pub(crate) fn moving(&self) -> bool {
+        self.dock.is_some_and(|dock| dock.moving())
+    }
+
+    pub(crate) fn leave(&mut self, now: Instant) {
+        self.moment(now);
+        if let Some(dock) = self.dock.as_mut() {
+            dock.leaving = dock.now;
+        }
+    }
+
+    pub(crate) fn gone(&self) -> bool {
+        self.dock.is_some_and(|dock| dock.gone())
+    }
+
+    pub fn panel(&self) -> Option<Rect> {
+        self.dock.map(|dock| dock.panel)
     }
 
     pub fn alert(
@@ -481,7 +632,87 @@ impl Modal {
                 _ => {}
             }
         }
+        if listing && self.steered().is_none() && self.scroll_text(event.code) {
+            return Outcome::Stay;
+        }
         self.type_in(|input| input.key(key))
+    }
+
+    fn scroll_text(&mut self, code: KeyCode) -> bool {
+        let Some(dock) = self.dock.as_mut() else {
+            return false;
+        };
+        let page = dock.panel.height.saturating_sub(3).max(1);
+        let top = match code {
+            KeyCode::Up => dock.scroll.saturating_sub(1),
+            KeyCode::Down => dock.scroll.saturating_add(1),
+            KeyCode::PageUp => dock.scroll.saturating_sub(page),
+            KeyCode::PageDown => dock.scroll.saturating_add(page),
+            KeyCode::Home => 0,
+            KeyCode::End => u16::MAX,
+            _ => return false,
+        };
+        dock.scroll = top.min(dock.reach);
+        true
+    }
+
+    pub(crate) fn mouse(&mut self, mouse: MouseEvent) -> Outcome {
+        let Some(dock) = self.dock else {
+            return Outcome::Stay;
+        };
+        if dock.leaving.is_some() {
+            return Outcome::Stay;
+        }
+        let at = (mouse.column, mouse.row).into();
+        let inside = dock.panel.contains(at);
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) if !inside => Outcome::Close,
+            MouseEventKind::Down(MouseButton::Left) => {
+                for (part, piece) in self.parts.iter().enumerate() {
+                    let Part::List(choices) = piece else {
+                        continue;
+                    };
+                    let Some(shown) = choices.list.hit(choices.at, false, mouse.column, mouse.row)
+                    else {
+                        continue;
+                    };
+                    if let Some(Part::List(choices)) = self.parts.get_mut(part) {
+                        choices.list.select(shown);
+                    }
+                    self.focus = part;
+                    return self.choose(part);
+                }
+                Outcome::Stay
+            }
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if inside => {
+                let down = mouse.kind == MouseEventKind::ScrollDown;
+                if let Some(part) = self.parts.iter().position(|p| matches!(p, Part::List(_)))
+                    && let Some(Part::List(choices)) = self.parts.get_mut(part)
+                {
+                    let mut moved = false;
+                    for _ in 0..WHEEL {
+                        let step = if down {
+                            choices.list.down()
+                        } else {
+                            choices.list.up()
+                        };
+                        moved |= matches!(step, Step::Moved);
+                    }
+                    if moved {
+                        self.armed = None;
+                        let choice = choices.current().unwrap_or(0);
+                        return Outcome::Heard(Event::Moved { part, choice });
+                    }
+                    return Outcome::Stay;
+                }
+                let code = if down { KeyCode::Down } else { KeyCode::Up };
+                for _ in 0..WHEEL {
+                    self.scroll_text(code);
+                }
+                Outcome::Stay
+            }
+            _ => Outcome::Stay,
+        }
     }
 
     pub(crate) fn paste(&mut self, text: &str) -> Outcome {
@@ -526,12 +757,7 @@ impl Modal {
             .filter(|(text, _)| !text.is_empty())
     }
 
-    pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, palette: &Palette) {
-        for part in &mut self.parts {
-            if let Part::List(choices) = part {
-                choices.cut = 0;
-            }
-        }
+    fn lay_modal(&mut self, area: Rect) -> Rect {
         let title = u16::try_from(cells(&self.title)).unwrap_or(u16::MAX);
         let line = self.line().map_or(0, |(text, _)| {
             u16::try_from(cells(text)).unwrap_or(u16::MAX)
@@ -562,7 +788,72 @@ impl Modal {
                 spare -= cut;
             }
         }
-        let place = Spot::THIRD.place(area, width, height);
+        Spot::THIRD.place(area, width, height)
+    }
+
+    fn flex(&self) -> Option<usize> {
+        self.parts
+            .iter()
+            .rposition(|part| matches!(part, Part::List(_)))
+            .or_else(|| {
+                self.parts
+                    .iter()
+                    .rposition(|part| matches!(part, Part::Text(_)))
+            })
+    }
+
+    fn lay_drawer(&mut self, mut dock: Dock, area: Rect) -> Rect {
+        let place = dock.place(area, self.width);
+        let inner = place.height.saturating_sub(2);
+        let status = u16::from(self.line().is_some()) * 2;
+        let gaps = u16::try_from(self.parts.len().saturating_sub(1)).unwrap_or(0);
+        let flex = self.flex();
+        for part in &mut self.parts {
+            if let Part::List(choices) = part {
+                choices.cut = 0;
+                choices.fill = None;
+            }
+        }
+        let fixed: u16 = self
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| Some(*index) != flex)
+            .map(|(_, part)| part.height())
+            .sum();
+        let room = inner
+            .saturating_sub(fixed)
+            .saturating_sub(gaps)
+            .saturating_sub(status)
+            .max(1);
+        if let Some(index) = flex
+            && let Some(Part::List(choices)) = self.parts.get_mut(index)
+        {
+            choices.fill = Some(room);
+        }
+        if let Some(Part::Text(lines)) = flex.and_then(|index| self.parts.get(index)) {
+            let total = u16::try_from(lines.len()).unwrap_or(u16::MAX);
+            dock.reach = total.saturating_sub(room);
+            dock.scroll = dock.scroll.min(dock.reach);
+        } else {
+            dock.reach = 0;
+            dock.scroll = 0;
+        }
+        dock.panel = place;
+        self.dock = Some(dock);
+        place
+    }
+
+    pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, palette: &Palette) {
+        for part in &mut self.parts {
+            if let Part::List(choices) = part {
+                choices.cut = 0;
+            }
+        }
+        let place = match self.dock {
+            Some(dock) => self.lay_drawer(dock, area),
+            None => self.lay_modal(area),
+        };
         frame.render_widget(Clear, place);
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
@@ -579,6 +870,8 @@ impl Modal {
         let mut y = inner.y;
         let columns = [Column::new("", 4, 0).flex()];
         let focus = self.focus;
+        let flex = self.dock.and(self.flex());
+        let top = self.dock.map_or(0, |dock| dock.scroll);
         for (index, part) in self.parts.iter_mut().enumerate() {
             if y >= inner.bottom() {
                 break;
@@ -594,9 +887,11 @@ impl Modal {
                         .iter()
                         .map(|line| line.clone().patch_style(palette.ink))
                         .collect();
-                    frame.render_widget(Paragraph::new(lines), at);
+                    let scroll = if Some(index) == flex { top } else { 0 };
+                    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), at);
                 }
                 Part::List(choices) => {
+                    choices.at = at;
                     let view = palette.view(&mut choices.list, &columns).header(false);
                     frame.render_widget(view, at);
                 }

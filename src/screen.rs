@@ -232,6 +232,7 @@ pub(crate) struct Outbox<E> {
     pub(crate) group: Option<usize>,
     pub(crate) toasts: Vec<Toast>,
     pub(crate) modals: Vec<Opened>,
+    pub(crate) leaving: Vec<Modal>,
     pub(crate) takeover: Option<(usize, Takeover)>,
     pub(crate) gate: Option<bool>,
 }
@@ -267,6 +268,7 @@ impl<E> Outbox<E> {
             group: None,
             toasts: Vec::new(),
             modals: Vec::new(),
+            leaving: Vec::new(),
             takeover: None,
             gate: None,
         }
@@ -480,8 +482,10 @@ impl<E: Send + 'static> Cx<'_, E> {
         self.out.toasts.push(toast);
     }
 
-    pub fn open(&mut self, modal: Modal) {
+    pub fn open(&mut self, mut modal: Modal) {
+        modal.moment(self.now);
         self.out.modals.retain(|opened| opened.modal.id != modal.id);
+        self.out.leaving.retain(|leaving| leaving.id != modal.id);
         self.out.modals.push(Opened {
             screen: self.screen,
             modal,
@@ -506,7 +510,18 @@ impl<E: Send + 'static> Cx<'_, E> {
     }
 
     pub fn close(&mut self, id: u64) {
-        self.out.modals.retain(|opened| opened.modal.id != id);
+        let now = self.now;
+        let (shut, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.out.modals)
+            .into_iter()
+            .partition(|opened| opened.modal.id == id);
+        self.out.modals = kept;
+        for opened in shut {
+            let mut modal = opened.modal;
+            if modal.is_drawer() {
+                modal.leave(now);
+                self.out.leaving.push(modal);
+            }
+        }
     }
 
     pub fn takeover(&mut self, takeover: Takeover) {

@@ -184,6 +184,13 @@ an alert can sit over a form.
 
 ![An app-owned modal: a field narrowing a list with headings the cursor skips, a row that needs a second enter, and an alert](docs/images/modal.gif)
 
+### Drawers
+
+`Modal::drawer(id, title)` docks the same parts to the right, left or bottom
+edge of the content and eases it in and out. The list fills it and scrolls, a
+drawer of text scrolls, `esc` or a click outside closes it, a click on a row
+picks it, and the wheel scrolls. `examples/drawer_demo.rs` is a whole app.
+
 ### Bands, takeovers, toasts and gates
 
 A band under the header with a live countdown, a takeover that covers the app
@@ -775,7 +782,7 @@ pub enum Row { Title, Groups, Caption, Sections, Facts, Crumbs, Blank }
 pub enum Numbers { Across, InGroup, Off };  pub enum Focus { Content, Groups, Sections, Slot }
 pub enum Item { Group(n), Tab(screen) }
 Label::new(text) | Label::spans([(text, Style)])  .short(text) .short_spans([(text, Style)])   // From &str, String, Section, Group
-layer::Modal::new(id, title) | Modal::alert(id, title, [Line])
+layer::Modal::new(id, title) | Modal::alert(id, title, [Line]) | Modal::drawer(id, title) .side(Side) .share(percent)
   .text([Line]) .list([Choice]) .list_rows([Choice], rows) .field(Field) .filter(field, list)
   .status(text, Tone) .width(cells) .hints([Hint]) .cancel_keys(..) .close_keys(..) .focus(part)
   id(), focused(), set_status(..), set_text(part, ..), set_choices(part, ..), choice(part), value(part), input_mut(part)

@@ -1062,11 +1062,34 @@ impl<E: Send + 'static> Tui<E> {
                 self.call(owner, |screen, cx| screen.layer(id, event, cx));
                 self.apply()
             }
-            Outcome::Close => {
-                self.out.modals.pop();
-                self.call(owner, |screen, cx| screen.layer(id, Layered::Closed, cx));
+            Outcome::Close => self.shut_top(owner, id),
+        }
+    }
+
+    fn shut_top(&mut self, owner: usize, id: u64) -> Flow {
+        if let Some(opened) = self.out.modals.pop() {
+            let mut modal = opened.modal;
+            if modal.is_drawer() {
+                modal.leave(self.moment);
+                self.out.leaving.push(modal);
+            }
+        }
+        self.call(owner, |screen, cx| screen.layer(id, Layered::Closed, cx));
+        self.apply()
+    }
+
+    fn modal_mouse(&mut self, mouse: MouseEvent) -> Flow {
+        let Some(top) = self.out.modals.last_mut() else {
+            return Flow::Stay;
+        };
+        let (owner, id) = (top.screen, top.modal.id);
+        match top.modal.mouse(mouse) {
+            Outcome::Stay => Flow::Stay,
+            Outcome::Heard(event) => {
+                self.call(owner, |screen, cx| screen.layer(id, event, cx));
                 self.apply()
             }
+            Outcome::Close => self.shut_top(owner, id),
         }
     }
 
@@ -1122,7 +1145,10 @@ impl<E: Send + 'static> Tui<E> {
         if matches!(self.choose(mouse), Fed::Drag | Fed::Done) {
             return Flow::Stay;
         }
-        if self.out.takeover.is_some() || !self.out.modals.is_empty() || self.panel.is_open() {
+        if self.out.takeover.is_none() && !self.panel.is_open() && !self.out.modals.is_empty() {
+            return self.modal_mouse(mouse);
+        }
+        if self.out.takeover.is_some() || self.panel.is_open() {
             return Flow::Stay;
         }
         let (column, row) = (mouse.column, mouse.row);
@@ -1740,6 +1766,11 @@ impl<E: Send + 'static> Tui<E> {
 
     pub(crate) fn animating(&self) -> bool {
         if self.out.takeover.is_some() || self.panel.animating(self.moment) {
+            return true;
+        }
+        if !self.out.leaving.is_empty()
+            || self.out.modals.iter().any(|opened| opened.modal.moving())
+        {
             return true;
         }
         self.current()

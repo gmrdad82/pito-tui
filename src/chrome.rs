@@ -895,8 +895,14 @@ impl<E: Send + 'static> Tui<E> {
             picking.pick.draw(frame, content, &palette);
         }
         for opened in &mut self.out.modals {
+            opened.modal.moment(moment);
             opened.modal.draw(frame, content, &palette);
         }
+        for modal in &mut self.out.leaving {
+            modal.moment(moment);
+            modal.draw(frame, content, &palette);
+        }
+        self.out.leaving.retain(|modal| !modal.gone());
         if let Some(keymap) = self.keymap {
             let now = Now {
                 mode: self.keys_mode,

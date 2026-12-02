@@ -4,6 +4,12 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## Next
+
+### Added
+
+- `Modal::drawer(id, title)`: a modal docked to the right, left (`.side(Side::Left)`) or bottom edge of the content, with `.share(percent)` or `.width(cells)`. It takes the modal's parts, hints and events, its list fills it and scrolls, text alone scrolls, and it eases in and out over 180 ms. `esc` closes it, a click outside closes it, a click on a row picks it, and the wheel scrolls. `Cx::close(id)` eases it out too. The `drawer_demo` example shows it.
+
 ## v3.0.3 — 2026-11-30
 
 ### Added

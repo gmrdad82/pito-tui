@@ -39,5 +39,12 @@ the footer and a screen over any screen. Whichever screen hears about work calls
 runs a child command and follows its `--progress json` lines (`Cx::run_from` for stderr);
 `Cx::stop(id)` stops it; `Screen::heard` gets each line and the exit.
 
-Read the repository guides `docs/pages/guides/screens.md`, `loading.md`, `prompts.md`,
+A drawer is a modal docked to an edge: `cx.open(Modal::drawer(id, title).side(Side::Right).share(40)
+.text([..]).list([Choice::new(..)]))` (`Side::Left`, `Right`, `Bottom`; `.width(cells)` instead of a share).
+Its list fills it and scrolls, a drawer of text alone scrolls, it eases in and out over 180 ms, `esc` and a click
+outside close it (`Event::Closed`), a click on a row or `enter` picks (`Event::Chosen`), and the wheel scrolls.
+`cx.close(id)` eases it out too. The `drawer_demo` example is a whole app; dump it with
+`cargo run --example drawer_demo -- --dump 120x40 d advance 300`.
+
+Read the repository guides `docs/pages/guides/screens.md`, `loading.md`, `prompts.md`, `drawers.md`,
 `activities.md`, `keys.md` and `palette-and-words.md` for the full detail.

@@ -97,7 +97,7 @@ pub enum Row { Title, Groups, Caption, Sections, Facts, Crumbs, Blank }
 pub enum Numbers { Across, InGroup, Off };  pub enum Focus { Content, Groups, Sections, Slot }
 pub enum Item { Group(n), Tab(screen) }
 Label::new(text) | Label::spans([(text, Style)])  .short(text) .short_spans([(text, Style)])   // From &str, String, Section, Group
-layer::Modal::new(id, title) | Modal::alert(id, title, [Line])
+layer::Modal::new(id, title) | Modal::alert(id, title, [Line]) | Modal::drawer(id, title) .side(Side::Left|Right|Bottom) .share(percent)
   .text([Line]) .list([Choice]) .list_rows([Choice], rows) .field(Field) .filter(field, list)
   .status(text, Tone) .width(cells) .hints([Hint]) .cancel_keys(..) .close_keys(..) .focus(part)
   id(), focused(), set_status(..), set_text(part, ..), set_choices(part, ..), choice(part), value(part), input_mut(part)
