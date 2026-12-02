@@ -894,13 +894,25 @@ impl<E: Send + 'static> Tui<E> {
         if let Some(picking) = self.out.picking.as_mut() {
             picking.pick.draw(frame, content, &palette);
         }
+        let out = layout.pad.saturating_sub(layout.side);
+        let wide = Rect::new(
+            content.x.saturating_sub(out),
+            content.y,
+            content.width + 2 * out,
+            content.height,
+        );
         for opened in &mut self.out.modals {
             opened.modal.moment(moment);
-            opened.modal.draw(frame, content, &palette);
+            let area = if opened.modal.is_drawer() {
+                wide
+            } else {
+                content
+            };
+            opened.modal.draw(frame, area, &palette);
         }
         for modal in &mut self.out.leaving {
             modal.moment(moment);
-            modal.draw(frame, content, &palette);
+            modal.draw(frame, wide, &palette);
         }
         self.out.leaving.retain(|modal| !modal.gone());
         if let Some(keymap) = self.keymap {

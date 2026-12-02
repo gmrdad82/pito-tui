@@ -73,7 +73,7 @@ impl Desk {
 fn jobs() -> Modal {
     Modal::drawer(JOBS.0, "Jobs")
         .text([Line::from("Pick one to run it.")])
-        .list(NAMES.map(Choice::new))
+        .list((0..120).map(|at| Choice::new(format!("{} {:03}", NAMES[at % NAMES.len()], at + 1))))
         .hints([
             Hint::new("↑↓", "move"),
             Hint::new("enter", "run"),
@@ -110,7 +110,7 @@ impl Screen<()> for Desk {
             Column::new("Job", 8, 16).pinned(),
             Column::new("Owner", 5, 0),
         ];
-        frame.render_widget(palette.view(&mut self.list, &columns).header(true), body);
+        frame.render_widget(palette.view(&mut self.list, &columns).header(false), body);
     }
 
     fn key(&mut self, key: KeyEvent, cx: &mut Cx<'_, ()>) {
@@ -128,7 +128,10 @@ impl Screen<()> for Desk {
             && id == JOBS.0
         {
             self.picked = Some(choice);
-            cx.toast(Toast::new(format!("Running {}", NAMES[choice])));
+            cx.toast(Toast::new(format!(
+                "Running {}",
+                NAMES[choice % NAMES.len()]
+            )));
             cx.close(id);
         }
     }
