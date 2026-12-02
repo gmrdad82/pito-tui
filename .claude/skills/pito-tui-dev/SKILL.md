@@ -5,6 +5,15 @@ description: "Develop pito-tui itself: the shared Rust TUI shell crate (header, 
 
 # pito-tui-dev
 
+## Checks: light while working, everything at release
+
+This supersedes every other line in this skill about tests, gates, goldens or proofs.
+
+- Write the whole change first. Never build or test after each edit or tool call: Rust builds are slow and a test per step wastes them.
+- Then build once, run only the tests of what changed (the test being fixed and the tests of the files touched), fix what failed in one batch, and run the quick check once before merging.
+- The full suite, GPU suites, proofs (bin/verify, Kani, TLA+), goldens and media re-renders run once, in the release steps, never while working or at merge.
+- Stills, clips and looks render from an optimized build, never a debug one.
+
 pito-tui is a Rust library (MIT, edition 2024, Rust 1.88+) that gives PITO MD terminal apps their shell: a header, footer, hourglass and list of its own, a panic-safe terminal guard, a 120 fps paced loop, key routing, an activity band and headless dumps. Apps pin it by git tag; it is not on crates.io. This page is the how-to for sessions that change this repo. The rules are in `AGENTS.md` (`CLAUDE.md` imports it): read both, and this repo's open work, before working, and do not expect this page to restate them.
 
 Open work is cards on the shared P99 board of the open-source repos (space pito, project "Open Source"); this repo's are titled `[pito-tui] what it is`, with no labels. Read them with `p99 cards --space pito --project "Open Source" --json` and keep only titles starting `[pito-tui]`; file one with `p99 card new --space pito --project "Open Source" --title "[pito-tui] …" --agent`.
