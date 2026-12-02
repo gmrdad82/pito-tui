@@ -42,7 +42,7 @@ Read the matching in-repo doc before changing the area:
 
 ## Critical rules
 
-- **Rules live in `AGENTS.md`.** Its Speed section outranks any brief or plan: while working run the quick check, not the full suite, no GPU or heavy tests, no re-rendered goldens or media unless the maintainer asks, fix forward. A release runs the full gate (Release steps).
+- **Rules live in `AGENTS.md`.** Its Speed section outranks any brief or plan: while working write in big chunks with only fmt and a compile check between them, then the tests of what changed and the quick check once before merging; no full suite, no GPU or heavy tests, no re-rendered goldens or media unless the maintainer asks. A release runs the full gate (Release steps).
 - **Never open the TUI on a desktop session.** Draw it headless (`--dump WxH`, `Tui::shot`, `--bench`). Anything that can crash runs under `prlimit --core=1:1 -- timeout <secs>`.
 - **Generic building blocks only, no words of the shell's own, drawing reads the loop's moment.** An app's gap enters already rewritten as a general primitive (`AGENTS.md`).
 - **A steady frame allocates nothing.** The `tests/*_allocation.rs` fail on a new allocation in a draw path.
@@ -65,28 +65,27 @@ Read the matching in-repo doc before changing the area:
 | `bin/link-skill [--uninstall]` | links `skills/pito-tui` into the agent skill folders under `$HOME` (`bin/link-skill.ps1` on Windows); run only when asked |
 | `bin/header-shots` | rebuilds the header's gifs and pngs with `prec`, `pcod` and `pcmp` (each `--help` is its source of truth); only when the maintainer asks for new media |
 | `bin/marks` | rewrites `docs/images/pitomd-wordmark.svg` from the brand masters checkout named by `PITO_ASSETS` |
-| `dispatch plan send <file>` | hands another repo's work to Dispatch; `dispatch --help` |
+| `ship send <plan>` | hands another repo's work to that repo |
 
 The scripts in `bin/` have no `--help`; read them. Each other tool's `--help` is the source of truth.
 
 ## How work goes
 
-- Small changes go straight onto `main`. A Dispatch piece runs in its own git worktree on a `dispatch/<slug>` branch: commit there, run the quick check on the final commit, then merge the branch into `main` locally from the main checkout. A merge does not push; a release does (Release steps).
-- Commit subjects say what changed for the user in a plain sentence (`git log` shows the voice); a release commit reads `pito-tui X.Y.Z: <what it brings>`.
+- Small changes go straight onto `main`. A Dispatch piece runs in its own git worktree on a `dispatch/<slug>` branch: commit there, run the quick check on the final commit, then merge the branch into `main` locally from the main checkout. Every merge bumps the patch version in that merge (`Cargo.toml`, `Cargo.lock` through `cargo build`, the two `--tag vX.Y.Z` install lines in `README.md`, and a `## vX.Y.Z — YYYY-MM-DD` section at the top of `CHANGELOG.md`; `cargo test --all-features --doc`), committed signed and staged by name, and makes the signed tag `git tag -s vX.Y.Z -m "pito-tui X.Y.Z"` on it. A merge does not push; a release does (Release steps).
+- Commit subjects say what changed for the user in a plain sentence (`git log` shows the voice); a merge's version commit reads `pito-tui X.Y.Z: <what it brings>`.
 - Before a run that builds in a fresh worktree (no `target/`, so every dependency compiles), glance at `free -h`.
 - Semver as `CHANGELOG.md` states it: only a first-number change may break an app, the middle adds, the last fixes.
 
 ## Release steps
 
-Run from the main checkout, on `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait bin/gate >tmp/release/gate.log 2>&1; echo $? >tmp/release/gate.exit`. A step that fails is fixed at its cause on `main` (a signed commit, staged by name) and the steps run again from the first; a test, allocation check or golden is never loosened to make it pass.
+Run from the main checkout, on `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait bin/gate >tmp/release/gate.log 2>&1; echo $? >tmp/release/gate.exit`. A release starts from the signed tag a merge made and makes no version commit or tag of its own. A step that fails is fixed and rerun within the release: the fix merges into `main` with its own patch bump and tag, and the steps run again from the first on that tag; a test, allocation check or golden is never loosened to make it pass.
 
 1. **Full test suite and lint:** `bin/gate` under `setsid --wait`: `cargo fmt --check`, clippy with all features and `-D warnings`, every nextest test (the `_allocation` tests included), the doctests and `cargo build --release --example demo`, ending `full gate: green`. pito-tui has no GPU suite and no proofs.
-2. **Version and changelog, one commit:** the next X.Y.Z in `Cargo.toml` (`cargo build` moves `Cargo.lock`) and the two `--tag vX.Y.Z` install lines in `README.md` (`docs/pages/install.md` takes `{{tag}}`), and a `## vX.Y.Z — YYYY-MM-DD` section at the top of `CHANGELOG.md` with `### Added` or `### Fixed`, read like the entries below it; `cargo test --all-features --doc`, then commit `pito-tui X.Y.Z: <what it brings>`, signed, staged by name.
-3. **Signed tag:** `git tag -s vX.Y.Z -m "pito-tui X.Y.Z"` on that commit.
-4. **Push:** `git push origin main vX.Y.Z`.
-5. **Release and upload:** `bin/docs-bundle vX.Y.Z` (packs `tmp/docs-vX.Y.Z.tar.gz`), the changelog entry into `tmp/release/notes.md`, then `gh release create vX.Y.Z --verify-tag --title "pito-tui X.Y.Z" --notes-file tmp/release/notes.md tmp/docs-vX.Y.Z.tar.gz`; then the announce step `AGENTS.md` names.
-6. **Install here:** nothing is built to install: apps pin pito-tui by tag. The user skill on this machine is linked to this checkout's `skills/pito-tui` (`bin/link-skill`), so it is current once `main` is.
-7. **Read the live result back:** `gh release view vX.Y.Z --json name,assets` shows `pito-tui X.Y.Z` with `docs-vX.Y.Z.tar.gz` attached, and `git ls-remote --tags origin vX.Y.Z` names the tag.
+2. **Start from the tag:** the version commit and the signed tag `vX.Y.Z` already exist from the merge (`docs/pages/install.md` takes `{{tag}}`); HEAD is at that tag.
+3. **Push:** `git push origin main vX.Y.Z`.
+4. **Release and upload:** `bin/docs-bundle vX.Y.Z` (packs `tmp/docs-vX.Y.Z.tar.gz`), the changelog entry into `tmp/release/notes.md`, then `gh release create vX.Y.Z --verify-tag --title "pito-tui X.Y.Z" --notes-file tmp/release/notes.md tmp/docs-vX.Y.Z.tar.gz`; then the announce step `AGENTS.md` names.
+5. **Install here:** nothing is built to install: apps pin pito-tui by tag. The user skill on this machine is linked to this checkout's `skills/pito-tui` (`bin/link-skill`), so it is current once `main` is.
+6. **Read the live result back:** `gh release view vX.Y.Z --json name,assets` shows `pito-tui X.Y.Z` with `docs-vX.Y.Z.tar.gz` attached, and `git ls-remote --tags origin vX.Y.Z` names the tag.
 
 ## Known pitfalls
 
@@ -104,5 +103,5 @@ Run from the main checkout, on `main`, each step in the foreground until it exit
 4. **Docs only** → edit the page; `bin/gate --fast` runs the doctests, `bin/docs-bundle` checks the links when pages or images moved.
 5. **The shipped user skill** (`skills/pito-tui/`) → it rides the next version inside the docs bundle; keep it about using pito-tui, never about developing it.
 6. **Media or goldens** → leave them unless the maintainer asks; then `bin/header-shots` for the header, the module's `render/` recipe for the rest.
-7. **A bug that breaks users now** → a quick fix release, not more gates.
+7. **A bug that breaks users now** → a fix merged at once with its patch bump and tag; it reaches users with the next release, not more gates.
 8. **Another repo needs something** → a Dispatch plan whose `project:` line names that repo.
