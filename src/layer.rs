@@ -2,12 +2,12 @@ use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 use crate::footer::{Edit, Hint, Input, InputBar, Key};
-use crate::list::{Cell, Column, Keys, List, Part as Piece, Row, Step};
+use crate::list::{Bar, Cell, Column, Keys, List, Part as Piece, Row, Step};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
     Frame,
     layout::Rect,
-    style::Style,
+    style::{Modifier, Style},
     text::Line,
     widgets::{Block, BorderType, Clear, Paragraph},
 };
@@ -804,7 +804,7 @@ impl Modal {
 
     fn lay_drawer(&mut self, mut dock: Dock, area: Rect) -> Rect {
         let place = dock.place(area, self.width);
-        let inner = place.height.saturating_sub(2);
+        let inner = place.height.saturating_sub(3);
         let status = u16::from(self.line().is_some()) * 2;
         let gaps = u16::try_from(self.parts.len().saturating_sub(1)).unwrap_or(0);
         let flex = self.flex();
@@ -854,6 +854,11 @@ impl Modal {
             Some(dock) => self.lay_drawer(dock, area),
             None => self.lay_modal(area),
         };
+        if self.dock.is_some() {
+            frame
+                .buffer_mut()
+                .set_style(area, Style::new().add_modifier(Modifier::DIM));
+        }
         frame.render_widget(Clear, place);
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
@@ -862,10 +867,12 @@ impl Modal {
             .title(Line::styled(format!(" {} ", self.title), palette.selected));
         let inner = block.inner(place);
         frame.render_widget(block, place);
+        let drawer = u16::from(self.dock.is_some());
         let inner = Rect {
             x: inner.x.saturating_add(1),
+            y: inner.y.saturating_add(drawer),
             width: inner.width.saturating_sub(2),
-            ..inner
+            height: inner.height.saturating_sub(drawer),
         };
         let mut y = inner.y;
         let columns = [Column::new("", 4, 0).flex()];
@@ -892,7 +899,11 @@ impl Modal {
                 }
                 Part::List(choices) => {
                     choices.at = at;
-                    let view = palette.view(&mut choices.list, &columns).header(false);
+                    let bar = drawer.eq(&1).then_some(Bar::LINE);
+                    let view = palette
+                        .view(&mut choices.list, &columns)
+                        .header(false)
+                        .scrollbar(bar);
                     frame.render_widget(view, at);
                 }
                 Part::Field(field) => {
