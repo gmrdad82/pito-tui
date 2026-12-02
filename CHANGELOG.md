@@ -4,7 +4,7 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
-## Next
+## v3.0.4 — 2026-12-02
 
 ### Added
 
