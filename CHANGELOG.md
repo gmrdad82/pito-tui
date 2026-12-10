@@ -4,6 +4,12 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## v3.0.5 — 2026-12-10
+
+### Removed
+
+- The instant-motion switches: `Folds::still` and `Folds::set_still`, `keys::Panel::still` and `Panel::set_still`, and `Tui::still_sheet`. Folds and the `?` sheet always ease open and shut. An app that called one of them drops the call.
+
 ## v3.0.4 — 2026-12-02
 
 ### Added
