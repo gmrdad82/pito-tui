@@ -1,5 +1,4 @@
 use std::sync::LazyLock;
-use std::time::Duration;
 
 use pito_tui::crossterm::event::KeyCode;
 use pito_tui::footer::{Hint, Notice};
@@ -12,7 +11,9 @@ use pito_tui::ratatui::{
 };
 use pito_tui::{Palette, Screen, Tui};
 
-use crate::common::{Act, CUT, KEYS, PLAYING, RAIL, WIDE, bare, ch, code, keyed, started, text};
+use crate::common::{
+    Act, CUT, KEYS, PLAYING, RAIL, WIDE, bare, ch, code, eased, keyed, started, text,
+};
 
 const SMALL: (u16, u16) = (80, 24);
 
@@ -193,8 +194,7 @@ fn while_a_search_is_typed_the_footer_drops_the_keys_the_query_takes() {
 #[test]
 fn a_hint_on_a_key_the_open_sheet_takes_waits_until_it_closes() {
     let mut tui = started(keyed(&KEYS));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     tui.key(ch(' '));
     let open = text(&mut tui, WIDE);
     assert!(tui.sheet().is_open());

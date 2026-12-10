@@ -6,7 +6,7 @@ use pito_tui::keys::Words;
 use pito_tui::{Flow, Tui};
 
 use crate::common::{
-    BIG, KEYS, Probe, WIDE, bare, ch, code, ctrl, heard, keyed, started, text, typed,
+    BIG, KEYS, Probe, WIDE, bare, ch, code, ctrl, eased, heard, keyed, started, text, typed,
 };
 
 const SMALL: (u16, u16) = (80, 24);
@@ -31,16 +31,14 @@ fn question_mark_opens_the_sheet_only_when_a_keymap_is_set() {
     let title = Words::default().title;
     let mut without = started(bare().hints([Hint::new("x", "marks")]));
     assert!(text(&mut without, WIDE).contains("x marks"));
-    without.key(ch('?'));
-    without.advance(Duration::from_secs(1));
+    eased(&mut without, '?');
     let shown = text(&mut without, WIDE);
     assert!(!without.sheet().is_open());
     assert!(!shown.contains("x marks"), "{shown}");
     assert!(!shown.contains(title.as_ref()), "{shown}");
 
     let mut with = started(keyed(&KEYS));
-    with.key(ch('?'));
-    with.advance(Duration::from_secs(1));
+    eased(&mut with, '?');
     assert!(with.sheet().is_open());
     let shown = text(&mut with, WIDE);
     for part in [title.as_ref(), "clips", "Rail", "keeps", "Elsewhere", "Cut"] {
@@ -53,8 +51,7 @@ fn question_mark_opens_the_sheet_only_when_a_keymap_is_set() {
 #[test]
 fn the_sheet_puts_the_current_mode_first() {
     let mut tui = started(keyed(&KEYS));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     let shown = text(&mut tui, WIDE);
     let at = |part: &str| shown.find(part).unwrap_or(usize::MAX);
     assert!(at("keeps") < at("Elsewhere"), "{shown}");
@@ -65,8 +62,7 @@ fn the_sheet_puts_the_current_mode_first() {
 #[test]
 fn the_sheet_searches_and_its_keys_close_it() {
     let mut tui = started(keyed(&KEYS));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     tui.key(ch('/'));
     typed(&mut tui, "undo");
     assert!(tui.sheet().typing());
@@ -86,13 +82,11 @@ fn the_sheet_searches_and_its_keys_close_it() {
     assert!(!tui.sheet().is_open());
     assert!(!text(&mut tui, WIDE).contains("Elsewhere"));
 
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     typed(&mut tui, "/nothing answers");
     assert!(text(&mut tui, WIDE).contains(Words::default().nothing.as_ref()));
     tui.key(code(KeyCode::Esc));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     assert!(!tui.sheet().is_open());
     assert!(heard(&tui).is_empty());
 }
@@ -100,8 +94,7 @@ fn the_sheet_searches_and_its_keys_close_it() {
 #[test]
 fn keys_the_sheet_passes_on_reach_the_screen_and_it_stays_open() {
     let mut tui = started(keyed(&KEYS));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     tui.key(code(KeyCode::Right));
     tui.key(code(KeyCode::Tab));
     assert_eq!(heard(&tui), [KeyCode::Right, KeyCode::Tab]);
@@ -114,8 +107,7 @@ fn keys_the_sheet_passes_on_reach_the_screen_and_it_stays_open() {
 #[test]
 fn ctrl_c_quits_while_the_sheet_is_open_and_typing() {
     let mut tui = started(keyed(&KEYS));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     tui.key(ch('/'));
     assert_eq!(tui.key(ctrl('c')), Flow::Stay);
     assert_eq!(tui.key(ctrl('c')), Flow::Quit);
@@ -124,8 +116,7 @@ fn ctrl_c_quits_while_the_sheet_is_open_and_typing() {
 #[test]
 fn the_sheet_scrolls_a_page_at_a_time_when_it_outgrows_the_area() {
     let mut tui = started(keyed(&BIG));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     let first = text(&mut tui, SMALL);
     assert!(first.contains("does 00") && first.contains('↓'), "{first}");
     assert!(
@@ -150,8 +141,7 @@ fn the_sheet_scrolls_a_page_at_a_time_when_it_outgrows_the_area() {
 fn the_sheets_own_keys_are_on_screen_on_its_first_page_at_80x24() {
     let words = Words::default();
     let mut tui = started(keyed(&BIG));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     let first = text(&mut tui, SMALL);
     assert!(first.contains('↓') && !first.contains("does 59"), "{first}");
     for (keys, does) in [
@@ -211,14 +201,12 @@ fn the_sheet_eases_open_and_closed() {
 fn a_key_the_sheet_passes_on_that_opens_a_layer_closes_the_sheet() {
     for key in ['m', 'p', 'i'] {
         let mut tui = started(keyed(&KEYS));
-        tui.key(ch('?'));
-        tui.advance(Duration::from_secs(1));
+        eased(&mut tui, '?');
         assert!(tui.sheet().is_open(), "{key}");
         tui.key(ch(key));
         assert!(!tui.sheet().is_open(), "{key}");
         assert!(!text(&mut tui, WIDE).contains("Elsewhere"), "{key}");
-        tui.key(ch('?'));
-        tui.advance(Duration::from_secs(1));
+        eased(&mut tui, '?');
         assert!(!tui.sheet().is_open(), "{key}");
         assert!(!text(&mut tui, WIDE).contains("Elsewhere"), "{key}");
     }
@@ -228,8 +216,7 @@ fn a_key_the_sheet_passes_on_that_opens_a_layer_closes_the_sheet() {
 fn question_mark_typed_into_the_screens_input_stays_text() {
     let mut tui = started(keyed(&KEYS));
     tui.key(ch('i'));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     tui.key(ch('/'));
     assert!(!tui.sheet().is_open());
     assert_eq!(
@@ -241,8 +228,7 @@ fn question_mark_typed_into_the_screens_input_stays_text() {
 #[test]
 fn question_mark_does_nothing_while_the_shell_is_gated() {
     let mut tui = started(keyed(&KEYS).gate(Probe::default(), true));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     assert!(!tui.sheet().is_open());
     assert!(!text(&mut tui, WIDE).contains("Elsewhere"));
 }
@@ -250,8 +236,7 @@ fn question_mark_does_nothing_while_the_shell_is_gated() {
 #[test]
 fn a_paste_goes_to_the_query_while_searching_and_nowhere_else_while_open() {
     let mut tui = started(keyed(&KEYS));
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     tui.paste("ignored");
     assert!(tui.sheet().query().is_empty());
     tui.key(ch('/'));
@@ -269,14 +254,12 @@ fn a_paste_goes_to_the_query_while_searching_and_nowhere_else_while_open() {
 #[test]
 fn a_screen_toggles_the_sheet_through_its_context() {
     let mut tui = started(keyed(&KEYS));
-    tui.key(ch('h'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, 'h');
     assert!(tui.sheet().is_open());
     assert!(text(&mut tui, WIDE).contains("Elsewhere"));
 
     let mut without = started(bare());
-    without.key(ch('h'));
-    without.advance(Duration::from_secs(1));
+    eased(&mut without, 'h');
     assert!(!without.sheet().is_open());
 }
 
@@ -296,16 +279,14 @@ fn clicks_and_wheels_under_the_open_sheet_reach_nothing() {
     let click = at(MouseEventKind::Down(MouseButton::Left));
     let wheel = at(MouseEventKind::ScrollDown);
     text(&mut tui, WIDE);
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     assert!(text(&mut tui, WIDE).contains("Elsewhere"));
     assert_eq!(tui.mouse(click), Flow::Stay);
     assert_eq!(tui.mouse(wheel), Flow::Stay);
     assert_eq!(mice(&tui), 0);
     assert!(tui.sheet().is_open());
 
-    tui.key(ch('?'));
-    tui.advance(Duration::from_secs(1));
+    eased(&mut tui, '?');
     tui.mouse(click);
     tui.mouse(wheel);
     assert_eq!(mice(&tui), 2);

@@ -181,9 +181,6 @@ impl Folds {
 
     pub fn lasting(mut self, fold: Duration) -> Self {
         self.lasting = fold;
-        if fold.is_zero() {
-            self.settle();
-        }
         self
     }
 
@@ -342,13 +339,6 @@ impl Folds {
 
     pub fn placed(&self) -> &[Placed] {
         &self.placed
-    }
-
-    fn settle(&mut self) {
-        for entry in &mut self.entries {
-            entry.from = entry.to();
-            entry.start = None;
-        }
     }
 
     fn fraction(&self, entry: &Entry, now: Option<Instant>) -> f32 {

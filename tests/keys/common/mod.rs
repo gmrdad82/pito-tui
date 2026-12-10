@@ -1,4 +1,5 @@
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use pito_tui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 use pito_tui::header::NavKeys;
@@ -159,6 +160,11 @@ pub fn ch(c: char) -> KeyEvent {
 
 pub fn ctrl(c: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
+}
+
+pub fn eased(tui: &mut Tui<()>, c: char) {
+    tui.key(ch(c));
+    tui.advance(Duration::from_secs(1));
 }
 
 pub fn typed(tui: &mut Tui<()>, text: &str) {
