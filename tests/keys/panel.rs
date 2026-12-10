@@ -14,6 +14,10 @@ fn moment() -> Instant {
     Instant::now()
 }
 
+fn rest(at: Instant) -> Instant {
+    at + Duration::from_secs(1)
+}
+
 fn row(buffer: &Buffer, y: u16) -> String {
     let area = buffer.area;
     (area.x..area.right())
@@ -55,21 +59,21 @@ fn typed(panel: &mut Panel<'_>, text: &str, at: Instant) {
 #[test]
 fn a_panel_on_its_own_opens_draws_searches_and_closes() {
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     assert_eq!(panel.key(Chord::char('x'), at), Outcome::Pass);
     assert!(
-        shown(&drawn(&mut panel, keys(), (80, 24), at))
+        shown(&drawn(&mut panel, keys(), (80, 24), rest(at)))
             .trim()
             .is_empty()
     );
     assert_eq!(panel.key(Chord::char('?'), at), Outcome::Took);
     assert!(panel.is_open());
-    let open = shown(&drawn(&mut panel, keys(), (80, 24), at));
+    let open = shown(&drawn(&mut panel, keys(), (80, 24), rest(at)));
     for part in ["Keys", "clips", "keeps", "Elsewhere"] {
         assert!(open.contains(part), "{part}:\n{open}");
     }
     typed(&mut panel, "/undo", at);
-    let found = shown(&drawn(&mut panel, keys(), (80, 24), at));
+    let found = shown(&drawn(&mut panel, keys(), (80, 24), rest(at)));
     assert!(
         found.contains("/ undo▏") && found.contains("undoes"),
         "{found}"
@@ -80,7 +84,7 @@ fn a_panel_on_its_own_opens_draws_searches_and_closes() {
     assert_eq!(panel.key(Chord::plain(Key::Esc), at), Outcome::Took);
     assert!(!panel.is_open());
     assert!(
-        shown(&drawn(&mut panel, keys(), (80, 24), at))
+        shown(&drawn(&mut panel, keys(), (80, 24), rest(at)))
             .trim()
             .is_empty()
     );
@@ -112,12 +116,19 @@ fn the_sheet_draws_no_words_the_keymap_does_not_supply() {
         "pgdn", "rolls", "Ttl",
     ];
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     panel.toggle(at);
     let mut buffer = Buffer::empty(Rect::new(0, 0, 200, 60));
     let area = buffer.area;
     let palette = Palette::new(Color::Cyan);
-    panel.draw(&mut buffer, area, &palette, &*OWN, Now::new(ALPHA), at);
+    panel.draw(
+        &mut buffer,
+        area,
+        &palette,
+        &*OWN,
+        Now::new(ALPHA),
+        rest(at),
+    );
     let text = shown(&buffer).replace(['╭', '╮', '╰', '╯', '│', '─'], " ");
     for word in text.split_whitespace() {
         assert!(allowed.contains(&word), "{word}:\n{text}");
@@ -130,13 +141,13 @@ fn the_sheet_draws_no_words_the_keymap_does_not_supply() {
 #[test]
 fn a_long_query_keeps_its_tail_and_caret_in_view() {
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     panel.key(Chord::char('?'), at);
     let query = format!("{}tail", "x".repeat(58));
     typed(&mut panel, "/", at);
     typed(&mut panel, &query, at);
     assert_eq!(panel.sheet().query(), query);
-    let found = shown(&drawn(&mut panel, keys(), (40, 24), at));
+    let found = shown(&drawn(&mut panel, keys(), (40, 24), rest(at)));
     assert!(found.contains("xtail▏"), "{found}");
     assert!(!found.contains(&query), "{found}");
 }
@@ -183,21 +194,21 @@ fn the_up_arrow_never_covers_the_title() {
             .group("Many", binds.collect::<Vec<_>>())
     });
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     panel.key(Chord::char('?'), at);
-    drawn(&mut panel, &*LONG, (30, 10), at);
+    drawn(&mut panel, &*LONG, (30, 10), rest(at));
     panel.key(Chord::plain(Key::PageDown), at);
-    let top = row(&drawn(&mut panel, &*LONG, (30, 10), at), 0);
+    let top = row(&drawn(&mut panel, &*LONG, (30, 10), rest(at)), 0);
     assert_eq!(top, format!("╭─ {}↑─╮", &TITLE[..24]));
 }
 
 #[test]
 fn the_query_stays_in_view_while_typing_pages_the_rows_below_it() {
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     panel.key(Chord::char('?'), at);
     typed(&mut panel, "/does", at);
-    let first = shown(&drawn(&mut panel, &*BIG, (80, 24), at));
+    let first = shown(&drawn(&mut panel, &*BIG, (80, 24), rest(at)));
     assert!(
         first.contains("/ does▏") && first.contains("does 00"),
         "{first}"
@@ -206,7 +217,7 @@ fn the_query_stays_in_view_while_typing_pages_the_rows_below_it() {
         panel.key(Chord::plain(Key::PageDown), at);
     }
     assert!(panel.sheet().typing());
-    let last = shown(&drawn(&mut panel, &*BIG, (80, 24), at));
+    let last = shown(&drawn(&mut panel, &*BIG, (80, 24), rest(at)));
     assert!(
         last.contains("/ does▏") && last.contains("does 59"),
         "{last}"
@@ -222,14 +233,14 @@ fn a_panel_drawn_with_another_keymap_shows_that_keymaps_rows() {
             .group("Other", [bind("x", "zaps", Act::Keep).on(RAIL)])
     });
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     panel.toggle(at);
-    let first = shown(&drawn(&mut panel, keys(), (80, 24), at));
+    let first = shown(&drawn(&mut panel, keys(), (80, 24), rest(at)));
     assert!(
         first.contains("keeps") && !first.contains("zaps"),
         "{first}"
     );
-    let other = shown(&drawn(&mut panel, &*OTHER, (80, 24), at));
+    let other = shown(&drawn(&mut panel, &*OTHER, (80, 24), rest(at)));
     assert!(
         other.contains("zaps") && !other.contains("keeps"),
         "{other}"
@@ -248,12 +259,19 @@ fn an_empty_title_leaves_the_top_border_whole() {
             .group("Grp", [bind("x", "zaps", ()).on(ALPHA)])
     });
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     panel.toggle(at);
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 24));
     let area = buffer.area;
     let palette = Palette::new(Color::Cyan);
-    panel.draw(&mut buffer, area, &palette, &*BARE, Now::new(ALPHA), at);
+    panel.draw(
+        &mut buffer,
+        area,
+        &palette,
+        &*BARE,
+        Now::new(ALPHA),
+        rest(at),
+    );
     let text = shown(&buffer);
     let top = text.lines().find(|line| line.contains('╭'));
     let top = top.unwrap_or_default().trim();
@@ -278,7 +296,7 @@ fn keys_wider_than_their_column_end_in_an_ellipsis() {
         )
     });
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     panel.toggle(at);
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 24));
     let area = buffer.area;
@@ -303,7 +321,7 @@ fn keys_wider_than_their_column_end_in_an_ellipsis() {
 #[test]
 fn a_huge_paste_fills_the_query_to_its_limit_and_no_further() {
     let at = moment();
-    let mut panel = Panel::new().still(true);
+    let mut panel = Panel::new();
     typed(&mut panel, "?/ab", at);
     let huge = "x\ty".repeat(100_000);
     assert!(panel.paste(&huge));

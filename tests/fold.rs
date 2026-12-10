@@ -223,7 +223,7 @@ fn an_expanded_body_gets_its_rows_and_a_tall_one_gets_the_room() {
 #[test]
 fn toggling_one_changes_only_that_section_and_toggle_all_follows_any_open() {
     let now = Instant::now();
-    let mut folds = Folds::new(["a", "b", "c"]).still(true);
+    let mut folds = Folds::new(["a", "b", "c"]).lasting(Duration::ZERO);
     folds.toggle(1, now);
     assert_eq!(
         (folds.is_shut(0), folds.is_shut(1), folds.is_shut(2)),
@@ -244,7 +244,9 @@ fn toggling_one_changes_only_that_section_and_toggle_all_follows_any_open() {
 #[test]
 fn the_apps_keys_toggle_the_cursors_section_or_all_of_them() {
     let now = Instant::now();
-    let mut folds = Folds::new(["a", "b", "c"]).still(true).keys(ONE, ALL);
+    let mut folds = Folds::new(["a", "b", "c"])
+        .lasting(Duration::ZERO)
+        .keys(ONE, ALL);
     folds.point(2);
     assert!(folds.key(press(' '), now));
     assert!(folds.is_shut(2));
@@ -255,7 +257,7 @@ fn the_apps_keys_toggle_the_cursors_section_or_all_of_them() {
     assert!(folds.key(press('a'), now));
     assert!((0..3).all(|index| !folds.is_shut(index)));
 
-    let mut bare = Folds::new(["a"]).still(true);
+    let mut bare = Folds::new(["a"]).lasting(Duration::ZERO);
     assert!(!bare.key(press(' '), now));
     assert!(!bare.key(press('a'), now));
     assert!(!bare.is_shut(0));
@@ -264,7 +266,7 @@ fn the_apps_keys_toggle_the_cursors_section_or_all_of_them() {
 #[test]
 fn point_clamps_and_calls_out_of_range_or_on_an_empty_column_do_nothing() {
     let now = Instant::now();
-    let mut folds = Folds::new(["a", "b"]).still(true);
+    let mut folds = Folds::new(["a", "b"]).lasting(Duration::ZERO);
     folds.point(9);
     assert_eq!(folds.cursor(), 1);
     folds.toggle(5, now);
@@ -412,30 +414,19 @@ fn reversing_mid_fold_never_jumps() {
 }
 
 #[test]
-fn reduced_motion_and_a_zero_fold_are_instant() {
+fn a_zero_fold_is_instant() {
     let column = Column::new(&[("Alpha", "", 8)]);
     let now = Instant::now();
-    for mut folds in [
-        Folds::new(["a"]).still(true),
-        Folds::new(["a"]).lasting(Duration::ZERO),
-    ] {
-        folds.toggle(0, now);
-        assert!(!folds.animating());
-        folds.moment(now);
-        draw(&mut folds, &column, (120, 40));
-        assert_eq!(body_height(&folds), 0);
-        folds.toggle(0, now);
-        draw(&mut folds, &column, (120, 40));
-        assert_eq!(body_height(&folds), 8);
-        assert!(!folds.placed()[0].folding);
-    }
-
-    let mut folds = Folds::new(["a"]);
+    let mut folds = Folds::new(["a"]).lasting(Duration::ZERO);
     folds.toggle(0, now);
-    assert!(folds.animating());
-    folds.set_still(true);
     assert!(!folds.animating());
-    assert!(folds.is_shut(0));
+    folds.moment(now);
+    draw(&mut folds, &column, (120, 40));
+    assert_eq!(body_height(&folds), 0);
+    folds.toggle(0, now);
+    draw(&mut folds, &column, (120, 40));
+    assert_eq!(body_height(&folds), 8);
+    assert!(!folds.placed()[0].folding);
 }
 
 #[test]
@@ -545,7 +536,10 @@ fn a_gap_parts_sections_but_never_trails_the_last() {
 fn the_apps_marks_and_lit_cursor_are_drawn() {
     let column = Column::new(&[("Alpha", "", 1), ("Beta", "", 1)]);
     let palette = Palette::new(Color::Cyan);
-    let mut folds = Folds::new(["a", "b"]).marks("-", "+").lit(true).still(true);
+    let mut folds = Folds::new(["a", "b"])
+        .marks("-", "+")
+        .lit(true)
+        .lasting(Duration::ZERO);
     folds.point(1);
     folds.toggle(1, Instant::now());
     let buf = draw(&mut folds, &column, (120, 40));

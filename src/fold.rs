@@ -53,7 +53,6 @@ pub struct Folds {
     entries: Vec<Entry>,
     one: &'static [Key],
     all: &'static [Key],
-    still: bool,
     lasting: Duration,
     gap: u16,
     open: &'static str,
@@ -159,7 +158,6 @@ impl Folds {
                 .collect(),
             one: &[],
             all: &[],
-            still: false,
             lasting: LASTING,
             gap: 0,
             open: OPEN,
@@ -179,18 +177,6 @@ impl Folds {
         self.one = one;
         self.all = all;
         self
-    }
-
-    pub fn still(mut self, still: bool) -> Self {
-        self.set_still(still);
-        self
-    }
-
-    pub fn set_still(&mut self, still: bool) {
-        self.still = still;
-        if still {
-            self.settle();
-        }
     }
 
     pub fn lasting(mut self, fold: Duration) -> Self {
@@ -257,7 +243,7 @@ impl Folds {
     }
 
     pub fn set(&mut self, index: usize, shut: bool, now: Instant) {
-        let instant = self.still || self.lasting.is_zero();
+        let instant = self.lasting.is_zero();
         let Some(entry) = self.entries.get(index) else {
             return;
         };

@@ -141,10 +141,7 @@ pub fn bare() -> Tui<()> {
 }
 
 pub fn keyed(keymap: &'static Keymap<Act>) -> Tui<()> {
-    bare()
-        .keymap(keymap)
-        .keys_now(Now::new(RAIL))
-        .still_sheet(true)
+    bare().keymap(keymap).keys_now(Now::new(RAIL))
 }
 
 pub fn started(mut tui: Tui<()>) -> Tui<()> {

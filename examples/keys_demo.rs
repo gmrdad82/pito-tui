@@ -244,8 +244,10 @@ fn main() -> ExitCode {
                 return ExitCode::from(2);
             }
         };
-        let buffer = tui().still_sheet(true).shot(width, height, &keys, true);
-        println!("{}", dump::text(&buffer));
+        let mut tui = tui();
+        tui.shot(width, height, &keys, true);
+        tui.advance(Duration::from_secs(1));
+        println!("{}", dump::text(&tui.frame(width, height)));
         return ExitCode::SUCCESS;
     }
     match tui().run() {

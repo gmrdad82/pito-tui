@@ -54,8 +54,7 @@ fn carry(lets: bool) -> Tui<()> {
         .nav_keys(NavKeys::NONE)
         .screen("Board", screen)
         .keymap(&KEYS)
-        .keys_now(Now::new(RAIL))
-        .still_sheet(true);
+        .keys_now(Now::new(RAIL));
     tui.start();
     tui
 }

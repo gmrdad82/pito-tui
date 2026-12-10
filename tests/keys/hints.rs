@@ -65,8 +65,7 @@ fn footed(screen: Footed, keymap: &'static Keymap<Act>, hints: &[Hint<'static>])
         .screen("Clips", screen)
         .hints(hints.iter().copied())
         .keymap(keymap)
-        .keys_now(Now::new(RAIL))
-        .still_sheet(true);
+        .keys_now(Now::new(RAIL));
     tui.start();
     tui
 }

@@ -113,7 +113,7 @@ pub fn keyed(sink: &Sink) -> Tui<()> {
         .screen("Main", Probe::default())
         .keymap(&KEYS)
         .keys_now(Now::new(DESK))
-        .still_sheet(true);
+;
     tui.start();
     tui
 }

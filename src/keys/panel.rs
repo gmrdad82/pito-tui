@@ -52,7 +52,6 @@ pub struct Panel<'k> {
     top: u16,
     from: f32,
     since: Option<Instant>,
-    still: bool,
 }
 
 impl Default for Panel<'_> {
@@ -108,19 +107,6 @@ impl<'k> Panel<'k> {
             top: 0,
             from: 0.0,
             since: None,
-            still: false,
-        }
-    }
-
-    pub fn still(mut self, still: bool) -> Self {
-        self.set_still(still);
-        self
-    }
-
-    pub fn set_still(&mut self, still: bool) {
-        self.still = still;
-        if still {
-            self.since = None;
         }
     }
 
@@ -184,7 +170,7 @@ impl<'k> Panel<'k> {
     fn turned(&mut self, shown: f32, moment: Instant) {
         self.stale = true;
         self.from = shown;
-        self.since = (!self.still).then_some(moment);
+        self.since = Some(moment);
     }
 
     pub fn shown(&self, moment: Instant) -> f32 {

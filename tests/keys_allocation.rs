@@ -140,32 +140,36 @@ fn carrying(lets: bool) -> Tui<()> {
         .nav_keys(NavKeys::NONE)
         .screen("Board", Carrying(lets))
         .keymap(&KEYS)
-        .keys_now(Now::new(RAIL))
-        .still_sheet(true);
+        .keys_now(Now::new(RAIL));
     tui.start();
     tui
 }
 
-fn tui(still: bool) -> Tui<()> {
-    hinted(still, [])
+fn tui() -> Tui<()> {
+    hinted([])
 }
 
-fn hinted<const N: usize>(still: bool, hints: [Hint<'static>; N]) -> Tui<()> {
+fn hinted<const N: usize>(hints: [Hint<'static>; N]) -> Tui<()> {
     let mut tui = Tui::new("steady", "1.0.0", Color::Cyan)
         .nav_keys(NavKeys::NONE)
         .screen("Clips", Plain)
         .hints(hints)
         .keymap(&KEYS)
         .keys_now(Now::new(RAIL).when(&[PLAYING]))
-        .still_sheet(still);
+
     tui.start();
     tui
 }
 
-fn press(tui: &mut Tui<()>, keys: &str) {
+fn typed(tui: &mut Tui<()>, keys: &str) {
     for c in keys.chars() {
         tui.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
     }
+}
+
+fn press(tui: &mut Tui<()>, keys: &str) {
+    typed(tui, keys);
+    tui.advance(Duration::from_secs(1));
 }
 
 fn steady(tui: &mut Tui<()>, width: u16, height: u16) -> (usize, String) {
@@ -190,7 +194,7 @@ fn the_counter_counts_this_thread_only_while_on() {
 #[test]
 fn a_steady_frame_with_the_sheet_open_allocates_nothing() {
     for (width, height) in SIZES {
-        let mut tui = tui(true);
+        let mut tui = tui();
         press(&mut tui, "?");
         let (count, shown) = steady(&mut tui, width, height);
         assert_eq!(count, 0, "{width}x{height}");
@@ -201,7 +205,7 @@ fn a_steady_frame_with_the_sheet_open_allocates_nothing() {
 #[test]
 fn a_steady_frame_with_a_search_typed_allocates_nothing() {
     for (width, height) in SIZES {
-        let mut tui = tui(true);
+        let mut tui = tui();
         press(&mut tui, "?/undo");
         let (count, shown) = steady(&mut tui, width, height);
         assert_eq!(count, 0, "{width}x{height}");
@@ -212,7 +216,7 @@ fn a_steady_frame_with_a_search_typed_allocates_nothing() {
 #[test]
 fn a_steady_frame_with_keymap_hints_and_the_sheet_shut_allocates_nothing() {
     for (width, height) in SIZES {
-        let mut tui = tui(true);
+        let mut tui = tui();
         let (count, shown) = steady(&mut tui, width, height);
         assert_eq!(count, 0, "{width}x{height}");
         assert!(shown.contains("space or esc stops it"), "{shown}");
@@ -229,7 +233,7 @@ fn a_steady_frame_filtering_app_hints_under_the_open_sheet_allocates_nothing() {
     ];
     for keys in ["?", "?/u"] {
         for (width, height) in SIZES {
-            let mut tui = hinted(true, hints);
+            let mut tui = hinted(hints);
             press(&mut tui, keys);
             let (count, shown) = steady(&mut tui, width, height);
             assert_eq!(count, 0, "{keys} {width}x{height}");
@@ -259,8 +263,7 @@ fn a_steady_frame_with_the_help_hint_ranked_last_allocates_nothing() {
                 .nav_keys(NavKeys::NONE)
                 .screen("Clips", Plain)
                 .keymap(&LAST)
-                .keys_now(Now::new(RAIL))
-                .still_sheet(true);
+                .keys_now(Now::new(RAIL));
             tui.start();
             press(&mut tui, keys);
             let (count, shown) = steady(&mut tui, width, height);
@@ -283,8 +286,8 @@ fn a_steady_frame_with_the_help_hint_ranked_last_allocates_nothing() {
 #[test]
 fn every_easing_frame_after_the_first_allocates_nothing() {
     for (width, height) in SIZES {
-        let mut tui = tui(false);
-        press(&mut tui, "?");
+        let mut tui = tui();
+        typed(&mut tui, "?");
         let Ok(mut terminal) = Terminal::new(TestBackend::new(width, height));
         for _ in 0..2 {
             let Ok(_) = terminal.draw(|frame| tui.draw(frame));

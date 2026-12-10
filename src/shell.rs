@@ -457,11 +457,6 @@ impl<E: Send + 'static> Tui<E> {
         self.keys_when.extend_from_slice(now.when);
     }
 
-    pub fn still_sheet(mut self, still: bool) -> Self {
-        self.panel.set_still(still);
-        self
-    }
-
     pub fn sheet(&self) -> &Sheet {
         self.panel.sheet()
     }

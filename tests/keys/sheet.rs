@@ -167,7 +167,7 @@ fn the_sheets_own_keys_are_on_screen_on_its_first_page_at_80x24() {
 
 #[test]
 fn a_layer_opened_under_an_eased_sheet_shows_at_once() {
-    let mut tui = started(keyed(&KEYS).still_sheet(false));
+    let mut tui = started(keyed(&KEYS));
     tui.key(ch('?'));
     tui.advance(Duration::from_millis(400));
     assert!(text(&mut tui, WIDE).contains("Elsewhere"));
@@ -178,8 +178,8 @@ fn a_layer_opened_under_an_eased_sheet_shows_at_once() {
 }
 
 #[test]
-fn the_sheet_eases_open_and_closed_and_is_instant_when_still() {
-    let mut tui = started(keyed(&KEYS).still_sheet(false));
+fn the_sheet_eases_open_and_closed() {
+    let mut tui = started(keyed(&KEYS));
     tui.key(ch('?'));
     assert_eq!(boxed(&text(&mut tui, WIDE)), 0);
     tui.advance(Duration::from_millis(90));
@@ -195,12 +195,6 @@ fn the_sheet_eases_open_and_closed_and_is_instant_when_still() {
     assert!(0 < closing && closing < full, "{closing} {full}");
     tui.advance(Duration::from_millis(200));
     assert_eq!(boxed(&text(&mut tui, WIDE)), 0);
-
-    let mut still = started(keyed(&KEYS));
-    still.key(ch('?'));
-    assert_eq!(boxed(&text(&mut still, WIDE)), full);
-    still.key(ch('?'));
-    assert_eq!(boxed(&text(&mut still, WIDE)), 0);
 }
 
 #[test]
