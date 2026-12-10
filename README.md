@@ -231,7 +231,7 @@ Drawing the Log screen at 200x60 took 0.314 ms on average.
 `Folds` lays out a column of titled sections the user expands and collapses,
 one key for the section under the cursor and one for all of them. A collapsed
 section is one row, its title rule ending in a summary the app gives; the body
-slides open or shut like a curtain, eased, or at once under reduced motion.
+slides open or shut like a curtain, eased.
 The state is plain data the app saves, and a steady column allocates nothing
 per frame.
 
@@ -450,8 +450,7 @@ and draw-time charts.
   the current mode's keys first, every key's words and notes, the search
   while typing, and a page at a time with pgdn and pgup when it outgrows
   the area. While it is open the footer shows the sheet's own keys first.
-  It eases open and closed over 180 ms (`still_sheet(true)` shows
-  it at once), and a steady frame with it open allocates nothing. Without a
+  It eases open and closed over 180 ms, and a steady frame with it open allocates nothing. Without a
   keymap, `?` shows and hides the hints as before.
 - **The header, assembled:** the app's name on the title rule, with the help
   word and the screen's `lead` on its left and the screen's status on its
@@ -716,7 +715,7 @@ Tui::new(name, version, accent: Color) -> Tui<E>          // E: the app's worker
   .band(impl Band) .top_band(impl Band) .lit_again(bool) .through_keys(&[footer::Key])
   .header_look(fn(Header) -> Header) .footer_look(fn(Footer, width: u16) -> Footer)
   .on_key(FnMut(KeyEvent, &mut Cx<E>) -> bool) .after_draw(FnMut(Duration))
-  .keymap(&'static keys::Keymap<A>) .keys_now(keys::Now) .still_sheet(bool)  // the hints and the ? sheet
+  .keymap(&'static keys::Keymap<A>) .keys_now(keys::Now)  // the hints and the ? sheet
   run() -> io::Result<()>, run_in(&mut Term)
   key(KeyEvent) -> Flow, paste(&str) -> Flow, mouse(MouseEvent) -> Flow, event(screen, E) -> Flow, handle(Wake<E>) -> Flow
   loaded(screen, generation, E) -> bool, landed(screen, generation, E) -> Option<Flow>  // None: a late or unknown load
@@ -842,7 +841,7 @@ keys::Now::new(Mode) .when(&[When]);  keys::Mode(&'static str), keys::When(&'sta
 keys::Sheet::new()  key(Chord) -> Outcome, view(&Keymap, Now) -> View, open(), close(), toggle(), search(text),
   is_open(), typing(), query(), takes(Chord) -> bool, page(), fit(pages)
 pub enum keys::Outcome { Took, Pass };  View { mode, here, elsewhere: Vec<Section> };  Section { group, rows: Vec<Row> }
-keys::Panel::new() .still(bool)                            // the ? sheet drawn: eased, scrolled, allocation-free when steady
+keys::Panel::new()                                        // the ? sheet drawn: eased, scrolled, allocation-free when steady
   key(Chord, now) -> Outcome, toggle(now), close(now), shut(), paste(text) -> bool,
   draw(&mut Buffer, area, &Palette, &Keymap, Now, now),
   shown(now), animating(now), sheet(), is_open()
@@ -883,9 +882,9 @@ Filter::new(label) .placeholder(..) .hint(..) .keys(list::Keys) .start_keys(..) 
   view(&columns, &Palette) -> ListView, typing(), query(), active(), shown(), current(), list(), list_mut()
 pub enum Turn { Pass, Taken, Filtered, Open(index) }
 matches(text, query) -> bool                               // every word of the query, any case
-Folds::new([id]) .keys(one: &[footer::Key], all: &[footer::Key]) .still(bool) .lasting(Duration) .gap(rows)
+Folds::new([id]) .keys(one: &[footer::Key], all: &[footer::Key]) .lasting(Duration) .gap(rows)
   .marks(open, shut) .lit(bool)                            // "▾" and "▸", a 180 ms eased fold, no keys by default
-  len(), is_empty(), id(index), index(id), is_shut(index), cursor(), point(index), set_still(bool)
+  len(), is_empty(), id(index), index(id), is_shut(index), cursor(), point(index)
   toggle(index, now), toggle_all(now), set(index, shut, now), set_all(shut, now), key(KeyEvent, now) -> bool
   state() -> FoldState, restore(&FoldState), moment(now), animating(), scroll(top), total(), top_of(index),
   title_at(column, row) -> Option<index>, placed() -> &[Placed],
@@ -2210,8 +2209,8 @@ under the keymap's "Elsewhere", the keys of the other modes with the modes
 they answer in. While a search is typed its query shows on the first row.
 When the keys outgrow the area the sheet keeps its height and scrolls a page
 at a time below the query, with an arrow on its border for each way there is
-more. It fits 80x24 to 200x60, eases open and closed over 180 ms
-(`Tui::still_sheet(true)` shows and hides it at once), and draws from the
+more. It fits 80x24 to 200x60, eases open and closed over 180 ms,
+and draws from the
 loop's moment, so a headless run
 gives the same frames. An app with its own loop draws the same sheet with
 `keys::Panel`: `panel.key(chord, now)` before its own keys,

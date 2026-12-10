@@ -307,7 +307,7 @@ fn keys_wider_than_their_column_end_in_an_ellipsis() {
         &palette,
         &*WIDE_KEYS,
         Now::new(ALPHA),
-        at,
+        rest(at),
     );
     let text = shown(&buffer);
     let far = text.lines().find(|line| line.contains("jumps far"));

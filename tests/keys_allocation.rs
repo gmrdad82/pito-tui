@@ -155,8 +155,7 @@ fn hinted<const N: usize>(hints: [Hint<'static>; N]) -> Tui<()> {
         .screen("Clips", Plain)
         .hints(hints)
         .keymap(&KEYS)
-        .keys_now(Now::new(RAIL).when(&[PLAYING]))
-
+        .keys_now(Now::new(RAIL).when(&[PLAYING]));
     tui.start();
     tui
 }

@@ -1,4 +1,5 @@
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use pito_tui::crossterm::event::KeyCode;
 use pito_tui::footer::{Hint, Notice};
@@ -193,6 +194,7 @@ fn while_a_search_is_typed_the_footer_drops_the_keys_the_query_takes() {
 fn a_hint_on_a_key_the_open_sheet_takes_waits_until_it_closes() {
     let mut tui = started(keyed(&KEYS));
     tui.key(ch('?'));
+    tui.advance(Duration::from_secs(1));
     tui.key(ch(' '));
     let open = text(&mut tui, WIDE);
     assert!(tui.sheet().is_open());

@@ -138,7 +138,7 @@ takes it `&'static`.
 The footer then shows `keys.hints(now)` in the keymap's order, ranks and
 words, beside the app's own `Tui::hints`, with `?` kept on it however full it
 is; `?` opens the sheet, drawn as a centred overlay over the screen, eased
-open and closed (at once with `Tui::still_sheet(true)`), scrolling a page at
+open and closed, scrolling a page at
 a time when it outgrows the area, with no allocation on a steady frame.
 While it is open, keys go to the sheet first and those it passes on reach
 the screen as usual; the footer shows the sheet's own keys first (esc, `/`,

@@ -31,7 +31,7 @@ Tui::new(name, version, accent: Color) -> Tui<E>          // E: the app's worker
   .band(impl Band) .top_band(impl Band) .lit_again(bool) .through_keys(&[footer::Key])
   .header_look(fn(Header) -> Header) .footer_look(fn(Footer, width: u16) -> Footer)
   .on_key(FnMut(KeyEvent, &mut Cx<E>) -> bool) .after_draw(FnMut(Duration))
-  .keymap(&'static keys::Keymap<A>) .keys_now(keys::Now) .still_sheet(bool)  // the hints and the ? sheet
+  .keymap(&'static keys::Keymap<A>) .keys_now(keys::Now)  // the hints and the ? sheet
   run() -> io::Result<()>, run_in(&mut Term)
   key(KeyEvent) -> Flow, paste(&str) -> Flow, mouse(MouseEvent) -> Flow, event(screen, E) -> Flow, handle(Wake<E>) -> Flow
   loaded(screen, generation, E) -> bool, landed(screen, generation, E) -> Option<Flow>  // None: a late or unknown load
@@ -157,7 +157,7 @@ keys::Now::new(Mode) .when(&[When]);  keys::Mode(&'static str), keys::When(&'sta
 keys::Sheet::new()  key(Chord) -> Outcome, view(&Keymap, Now) -> View, open(), close(), toggle(), search(text),
   is_open(), typing(), query(), takes(Chord) -> bool, page(), fit(pages)
 pub enum keys::Outcome { Took, Pass };  View { mode, here, elsewhere: Vec<Section> };  Section { group, rows: Vec<Row> }
-keys::Panel::new() .still(bool)                            // the ? sheet drawn: eased, scrolled, allocation-free when steady
+keys::Panel::new()                                        // the ? sheet drawn: eased, scrolled, allocation-free when steady
   key(Chord, now) -> Outcome, toggle(now), close(now), shut(), paste(text) -> bool,
   draw(&mut Buffer, area, &Palette, &Keymap, Now, now),
   shown(now), animating(now), sheet(), is_open()
@@ -198,9 +198,9 @@ Filter::new(label) .placeholder(..) .hint(..) .keys(list::Keys) .start_keys(..) 
   view(&columns, &Palette) -> ListView, typing(), query(), active(), shown(), current(), list(), list_mut()
 pub enum Turn { Pass, Taken, Filtered, Open(index) }
 matches(text, query) -> bool                               // every word of the query, any case
-Folds::new([id]) .keys(one: &[footer::Key], all: &[footer::Key]) .still(bool) .lasting(Duration) .gap(rows)
+Folds::new([id]) .keys(one: &[footer::Key], all: &[footer::Key]) .lasting(Duration) .gap(rows)
   .marks(open, shut) .lit(bool)                            // "▾" and "▸", a 180 ms eased fold, no keys by default
-  len(), is_empty(), id(index), index(id), is_shut(index), cursor(), point(index), set_still(bool)
+  len(), is_empty(), id(index), index(id), is_shut(index), cursor(), point(index)
   toggle(index, now), toggle_all(now), set(index, shut, now), set_all(shut, now), key(KeyEvent, now) -> bool
   state() -> FoldState, restore(&FoldState), moment(now), animating(), scroll(top), total(), top_of(index),
   title_at(column, row) -> Option<index>, placed() -> &[Placed],

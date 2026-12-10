@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use pito_tui::crossterm::event::{MouseButton, MouseEventKind};
 use pito_tui::{COPY_MAX, Words, dump};
 
@@ -122,6 +124,7 @@ fn the_help_sheet_is_selectable() {
     let sink = Sink::default();
     let mut tui = keyed(&sink);
     tui.key(ch('?'));
+    tui.advance(Duration::from_secs(1));
     let before = tui.frame(SIZE.0, SIZE.1);
     let (from, to) = ends(&before, "sweeps the floor");
     sweep(&mut tui, from, to);

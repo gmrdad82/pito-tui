@@ -1,6 +1,7 @@
 use std::env;
 use std::process::ExitCode;
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use pito_tui::crossterm::event::KeyEvent;
 use pito_tui::header::NavKeys;

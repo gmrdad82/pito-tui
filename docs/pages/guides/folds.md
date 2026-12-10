@@ -23,8 +23,8 @@ struct Overview {
 }
 
 impl Overview {
-    fn new(saved: Option<&FoldState>, reduced: bool) -> Self {
-        let mut folds = Folds::new(["jobs", "logs"]).keys(ONE, ALL).still(reduced);
+    fn new(saved: Option<&FoldState>) -> Self {
+        let mut folds = Folds::new(["jobs", "logs"]).keys(ONE, ALL);
         if let Some(saved) = saved {
             folds.restore(saved);
         }
@@ -105,12 +105,6 @@ collapsed: plain data the app saves where it saves its settings.
 doesn't know are skipped, and sections the state doesn't name stay as they
 are, so a saved state still fits after the app adds, drops or reorders
 sections.
-
-## Reduced motion
-
-`still(true)` (or `set_still` while the app runs) makes every fold instant:
-the section opens or shuts in the very next frame. A zero `lasting` does the
-same.
 
 ## Speed
 

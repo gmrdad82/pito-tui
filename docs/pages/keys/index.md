@@ -210,8 +210,8 @@ under the keymap's "Elsewhere", the keys of the other modes with the modes
 they answer in. While a search is typed its query shows on the first row.
 When the keys outgrow the area the sheet keeps its height and scrolls a page
 at a time below the query, with an arrow on its border for each way there is
-more. It fits 80x24 to 200x60, eases open and closed over 180 ms
-(`Tui::still_sheet(true)` shows and hides it at once), and draws from the
+more. It fits 80x24 to 200x60, eases open and closed over 180 ms,
+and draws from the
 loop's moment, so a headless run
 gives the same frames. An app with its own loop draws the same sheet with
 `keys::Panel`: `panel.key(chord, now)` before its own keys,

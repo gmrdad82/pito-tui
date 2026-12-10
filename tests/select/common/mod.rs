@@ -112,8 +112,7 @@ pub fn keyed(sink: &Sink) -> Tui<()> {
         .clipboard(sink.clone())
         .screen("Main", Probe::default())
         .keymap(&KEYS)
-        .keys_now(Now::new(DESK))
-;
+        .keys_now(Now::new(DESK));
     tui.start();
     tui
 }
