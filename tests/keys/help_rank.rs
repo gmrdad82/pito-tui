@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use pito_tui::keys::{Keymap, Now, Words, bind};
 
-use crate::common::{Act, CUT, KEYS, PLAYING, RAIL, WIDE, ch, keyed, keymap, started, text};
+use super::common::{Act, CUT, KEYS, PLAYING, RAIL, WIDE, ch, keyed, keymap, started, text};
 
 const SMALL: (u16, u16) = (80, 24);
 

@@ -2621,13 +2621,14 @@ with `crumb` naming where the user is.
 --all-features -- -D warnings`, the tests (`cargo nextest run`, then this
 README's examples, each widget's module page and the list's docs pages as
 doctests) and the release build of the demo.
-`bin/gate --fast` leaves the release build out and runs only the tests for what changed against main (every test when `Cargo.toml`, `Cargo.lock` or the gate changes). The tests are a safety net for what would hurt if it
+`bin/gate --fast` leaves the doctests and the release build out and runs only the tests for what changed against main (every test when `Cargo.toml`, `Cargo.lock` or the gate changes). The tests are a safety net for what would hurt if it
 broke: the frame pacing, the terminal restore, the key order, the load
 generations and the dump formats. The header, footer, hourglass, list and
 keys keep their own tests in `tests/<module>/`, drawing through ratatui's
 `TestBackend`, and `tests/<module>_allocation.rs` holds with a counting
 allocator that drawing them (and hit-testing the header, a warm frame of the
-list, and a steady frame with the `?` sheet open) allocates nothing. Each release is listed in
+list, and a steady frame with the `?` sheet open) allocates nothing. Every test
+file is a module of one test binary, `tests/main.rs`. Each release is listed in
 [CHANGELOG.md](CHANGELOG.md). The clips are the demo recorded in a pseudo-terminal by prec from
 [render/terminal.toml](render/terminal.toml) and its tapes, made into GIFs by
 pcod (pito-codecs), and the chart is drawn by pcmp from

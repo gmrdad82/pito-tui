@@ -8,57 +8,59 @@ changed() {
 }
 
 fast_tests() {
-  local files all=0 docs=0 lib=0 f name base
-  local -a targets=()
+  local files all=0 lib=0 every=0 f name base
+  local -a mods=() examples=()
   files=$(changed)
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     case "$f" in
       Cargo.toml|Cargo.lock|bin/gate|rust-toolchain*|.cargo/*|build.rs) all=1 ;;
+      tests/main.rs|tests/counting.rs) every=1 ;;
       tests/*)
-        name=${f#tests/}; name=${name%%/*}; name=${name%.rs}
-        targets+=("$name") ;;
+        name=${f#tests/}; name=${name%%/*}; mods+=("${name%.rs}") ;;
       examples/*)
         name=${f#examples/}; name=${name%%/*}; name=${name%.rs}
-        if grep -q "name = \"$name\"" Cargo.toml; then targets+=("$name"); fi ;;
+        if grep -q "name = \"$name\"" Cargo.toml; then examples+=("$name"); fi ;;
       src/*)
-        lib=1; docs=1
+        lib=1
         name=${f#src/}; name=${name%%/*}; name=${name%.rs}
         base=0
-        for t in tests/"$name".rs tests/"$name"/main.rs tests/"$name"_*.rs; do
+        for t in tests/"$name".rs tests/"$name"/mod.rs tests/"$name"_*.rs; do
           if [ -e "$t" ]; then
-            t=${t#tests/}; t=${t%%/*}; targets+=("${t%.rs}"); base=1
+            t=${t#tests/}; t=${t%%/*}; mods+=("${t%.rs}"); base=1
           fi
         done
         if [ "$base" = 0 ] && [ "$name" != lib ] && ! grep -q "^#\[cfg(test)\]" "$f" 2>/dev/null; then all=1; fi
         if [ "$name" = lib ]; then all=1; fi ;;
-      README.md|docs/pages/*) docs=1 ;;
     esac
   done <<< "$files"
 
   if [ "$all" = 1 ]; then
     echo "fast gate: shared config or core change, running every test"
     cargo nextest run --all-features --no-tests=pass
-    cargo test --all-features --doc
     return
   fi
-  if [ "$lib" = 0 ] && [ "$docs" = 0 ] && [ "${#targets[@]}" = 0 ]; then
+  local -a build=()
+  local expr="" t
+  if [ "$lib" = 1 ]; then build+=(--lib); expr="kind(lib)"; fi
+  if [ "$every" = 1 ]; then
+    build+=(--test tests); expr="${expr:+$expr | }kind(test)"
+  elif [ "${#mods[@]}" -gt 0 ]; then
+    build+=(--test tests)
+    for t in $(printf '%s\n' "${mods[@]}" | sort -u); do
+      expr="${expr:+$expr | }test(/^$t::/)"
+    done
+  fi
+  for t in $(printf '%s\n' "${examples[@]:-}" | sort -u); do
+    [ -n "$t" ] || continue
+    build+=(--example "$t"); expr="${expr:+$expr | }binary($t)"
+  done
+  if [ -z "$expr" ]; then
     echo "fast gate: nothing testable changed, no tests run"
     return
   fi
-  if [ "$lib" = 1 ] || [ "${#targets[@]}" -gt 0 ]; then
-    local expr="" t
-    if [ "$lib" = 1 ]; then expr="kind(lib)"; fi
-    for t in $(printf '%s\n' "${targets[@]:-}" | sort -u); do
-      [ -n "$t" ] || continue
-      expr="${expr:+$expr | }binary($t)"
-    done
-    echo "fast gate: tests for $expr"
-    cargo nextest run --all-features --no-tests=pass -E "$expr"
-  fi
-  if [ "$docs" = 1 ]; then
-    cargo test --all-features --doc
-  fi
+  echo "fast gate: tests for $expr"
+  cargo nextest run --all-features --no-tests=pass "${build[@]}" -E "$expr"
 }
 
 cargo fmt --check

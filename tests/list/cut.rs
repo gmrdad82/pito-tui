@@ -1,4 +1,4 @@
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Cell, Column, List, Part, Row, cut};
 use unicode_width::UnicodeWidthStr;
 

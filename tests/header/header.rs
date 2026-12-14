@@ -1,4 +1,4 @@
-use crate::common::{STYLES, draw, nav, read, show, widest};
+use super::common::{STYLES, draw, nav, read, show, widest};
 use pito_tui::header::{Breadcrumb, Drill, Fact, Group, Header, Nav, NavBar, Place, Section};
 use ratatui::{
     buffer::Buffer,
@@ -488,7 +488,7 @@ fn drawing_stays_inside_its_area() {
     }
 }
 
-fn marks_of(drawn: &crate::common::Drawn, row: usize, text: &str) -> String {
+fn marks_of(drawn: &super::common::Drawn, row: usize, text: &str) -> String {
     let line = &drawn.text[row];
     let at = line
         .find(text)

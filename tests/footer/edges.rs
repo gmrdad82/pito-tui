@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use crate::common::{STYLES, draw};
+use super::common::{STYLES, draw};
 use pito_tui::footer::{
     Answer, Confirm, ConfirmBar, ConfirmKeys, Edit, Footer, Guard, Hint, Input, InputBar, Key,
     Notice, QuitGuard, Styles, Wording, Words,
@@ -333,14 +333,14 @@ fn an_area_taller_than_the_buffer_draws_only_the_rows_inside_it() {
         .notice(Some(Notice::legend("aaaa bbbb cccc").over()));
     let mut buf = Buffer::empty(Rect::new(0, 0, 6, 1));
     over.render(Rect::new(0, 0, 6, 3), &mut buf);
-    assert_eq!(crate::common::read(&buf).text, ["aaaa"]);
+    assert_eq!(super::common::read(&buf).text, ["aaaa"]);
     const HINTS: [Hint; 2] = [Hint::new("a", "alpha"), Hint::new("b", "bravo")];
     let wrapped = Footer::new(&HINTS).rule(false).wrap(true);
     assert_eq!(wrapped.height(12), 2);
     assert_eq!(draw(wrapped, 12, 2).text, ["a alpha", "b bravo"]);
     let mut buf = Buffer::empty(Rect::new(0, 0, 12, 1));
     wrapped.render(Rect::new(0, 0, 12, 2), &mut buf);
-    assert_eq!(crate::common::read(&buf).text, ["a alpha"]);
+    assert_eq!(super::common::read(&buf).text, ["a alpha"]);
 }
 
 #[test]

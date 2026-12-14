@@ -16,11 +16,14 @@ use pito_tui::{Cx, Palette, Screen, Tui};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 
 const APP: &str = "PITO_TUI_SIGNALS_APP";
-const NAME: &str = "a_hangup_or_a_termination_stops_every_command_then_ends_the_app_by_that_signal";
+const NAME: &str =
+    "signals::a_hangup_or_a_termination_stops_every_command_then_ends_the_app_by_that_signal";
 const LEAVE: &str = "PITO_TUI_START_QUIT_APP";
-const LEAVING: &str = "an_app_whose_first_screen_quits_on_its_start_ends_without_waiting_for_input";
+const LEAVING: &str =
+    "signals::an_app_whose_first_screen_quits_on_its_start_ends_without_waiting_for_input";
 const REST: &str = "PITO_TUI_SUSPEND_APP";
-const RESTING: &str = "a_suspend_hands_the_terminal_back_and_a_continue_takes_it_again_focused";
+const RESTING: &str =
+    "signals::a_suspend_hands_the_terminal_back_and_a_continue_takes_it_again_focused";
 
 struct Sims(PathBuf);
 

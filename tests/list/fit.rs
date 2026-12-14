@@ -1,6 +1,6 @@
 use std::{borrow::Cow, cell::RefCell};
 
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Cell, Column, List, ListView, Part, Row, Source};
 use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
 

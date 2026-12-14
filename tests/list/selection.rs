@@ -1,4 +1,4 @@
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Key, Keys, List, Row, Step};
 
 fn numbered(count: usize) -> List {

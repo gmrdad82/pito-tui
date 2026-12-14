@@ -11,7 +11,7 @@ use pito_tui::ratatui::{
 };
 use pito_tui::{Palette, Screen, Tui};
 
-use crate::common::{
+use super::common::{
     Act, CUT, KEYS, PLAYING, RAIL, WIDE, bare, ch, code, eased, keyed, started, text,
 };
 

@@ -4,7 +4,7 @@ use pito_tui::chart::{
 };
 use pito_tui::ratatui::style::Color;
 
-use crate::{SIZES, blocks, braille, cells, days, palette, shot, wave};
+use super::{SIZES, blocks, braille, cells, days, palette, shot, wave};
 
 fn inside(lines: &[String], width: u16, height: u16) {
     assert_eq!(lines.len(), usize::from(height));

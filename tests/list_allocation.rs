@@ -1,11 +1,6 @@
-use std::{
-    alloc::{GlobalAlloc, Layout, System},
-    borrow::Cow,
-    cell::Cell as Counter,
-    fmt::Write,
-    sync::Arc,
-};
+use std::{borrow::Cow, cell::Cell as Counter, fmt::Write, sync::Arc};
 
+use crate::counting::{counted as allocations, so_far};
 use pito_tui::list::{
     Bar, Cell, Column, Count, Key, Keys, List, ListView, Mark, Paging, Part, Place, Row, Source,
     Step, Styles,
@@ -16,46 +11,6 @@ use ratatui::{
     style::{Color, Modifier, Style},
     widgets::Widget,
 };
-
-struct Counting;
-
-thread_local! {
-    static COUNTING: Counter<bool> = const { Counter::new(false) };
-    static COUNT: Counter<usize> = const { Counter::new(0) };
-}
-
-fn note() {
-    if COUNTING.with(Counter::get) {
-        COUNT.with(|count| count.set(count.get() + 1));
-    }
-}
-
-unsafe impl GlobalAlloc for Counting {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        note();
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        unsafe { System.dealloc(ptr, layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        note();
-        unsafe { System.realloc(ptr, layout, size) }
-    }
-}
-
-#[global_allocator]
-static ALLOCATOR: Counting = Counting;
-
-fn allocations(work: impl FnOnce()) -> usize {
-    COUNT.with(|count| count.set(0));
-    COUNTING.with(|counting| counting.set(true));
-    work();
-    COUNTING.with(|counting| counting.set(false));
-    COUNT.with(Counter::get)
-}
 
 const ACCENT: Style = Style::new().fg(Color::Magenta).add_modifier(Modifier::BOLD);
 const DIM: Style = Style::new().add_modifier(Modifier::DIM);
@@ -278,10 +233,9 @@ impl Source for Lazy {
     }
 
     fn row(&self, index: usize) -> Cow<'_, Row> {
-        let before = COUNT.with(Counter::get);
+        let before = so_far();
         let row = grouped(index);
-        self.own
-            .set(self.own.get() + COUNT.with(Counter::get) - before);
+        self.own.set(self.own.get() + so_far() - before);
         self.built.set(self.built.get() + 1);
         Cow::Owned(row)
     }

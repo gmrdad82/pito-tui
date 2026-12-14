@@ -1,4 +1,4 @@
-use crate::common::{STYLES, draw, show, widest};
+use super::common::{STYLES, draw, show, widest};
 use pito_tui::footer::{Answer, Confirm, ConfirmBar, ConfirmKeys, Footer, Hint, Key, Tone, Words};
 use ratatui::{
     buffer::Buffer,

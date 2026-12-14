@@ -64,7 +64,7 @@ output above.
 ## Allocations
 
 pito-tui's tests hold that a warm frame of owned rows allocates nothing:
-`cargo test --test list_allocation` runs them under a counting allocator, drawing
+`cargo nextest run --test tests -E 'test(/^list_allocation::/)'` runs them under a counting allocator, drawing
 ranges, styled headers, scrollbars and counts, rows rewritten in place and
 shared row vectors handed over every frame. A list over a `Shared` source
 allocates only what its builder does for the rows on screen.

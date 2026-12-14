@@ -6,7 +6,7 @@ use pito_tui::ratatui::{
 };
 use pito_tui::{Cx, Palette, Screen, Tui, dump};
 
-use crate::common::{KEYS, RAIL, ch, code, keyed};
+use super::common::{KEYS, RAIL, ch, code, keyed};
 use pito_tui::header::NavKeys;
 use pito_tui::keys::Now;
 

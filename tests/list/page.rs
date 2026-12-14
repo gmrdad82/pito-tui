@@ -1,4 +1,4 @@
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Column, Key, Keys, List, Paging, Row, Step};
 
 const ONE: [Column<'static>; 1] = [Column::new("", 6, 6)];

@@ -1,6 +1,6 @@
 use pito_tui::chart::{AreaChart, BarChart, Group, LineChart, Series, Swatch};
 
-use crate::{blocks, braille, cells, days, palette, shot, wave};
+use super::{blocks, braille, cells, days, palette, shot, wave};
 
 const TITLE: &str = "Spent against your usual model, per day";
 

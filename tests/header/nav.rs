@@ -1,4 +1,4 @@
-use crate::common::{STYLES, draw, nav};
+use super::common::{STYLES, draw, nav};
 use pito_tui::header::{
     Action, Breadcrumb, Group, Key, Nav, NavBar, NavKeys, Place, Section, Step,
 };

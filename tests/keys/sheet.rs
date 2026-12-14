@@ -5,7 +5,7 @@ use pito_tui::footer::Hint;
 use pito_tui::keys::Words;
 use pito_tui::{Flow, Tui};
 
-use crate::common::{
+use super::common::{
     BIG, KEYS, Probe, WIDE, bare, ch, code, ctrl, eased, heard, keyed, started, text, typed,
 };
 

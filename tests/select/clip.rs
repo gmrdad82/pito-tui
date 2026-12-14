@@ -1,7 +1,7 @@
 use pito_tui::select::send;
 use pito_tui::{COPY_MAX, base64};
 
-use crate::common::{Sent, Sink};
+use super::common::{Sent, Sink};
 
 #[test]
 fn a_copy_goes_out_as_osc_52_and_to_the_clipboard_command() {
