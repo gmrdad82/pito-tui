@@ -1,5 +1,3 @@
-#![allow(clippy::module_inception)]
-
 mod activities;
 mod alloc;
 mod capture;
@@ -10,11 +8,14 @@ mod drawer;
 mod dump;
 mod fold;
 mod fold_alloc;
+#[allow(clippy::module_inception)]
 mod footer;
 mod footer_allocation;
 mod groups_row;
+#[allow(clippy::module_inception)]
 mod header;
 mod header_allocation;
+#[allow(clippy::module_inception)]
 mod hourglass;
 mod hourglass_allocation;
 mod keys;

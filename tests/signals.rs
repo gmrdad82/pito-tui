@@ -16,14 +16,16 @@ use pito_tui::{Cx, Palette, Screen, Tui};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 
 const APP: &str = "PITO_TUI_SIGNALS_APP";
-const NAME: &str =
-    "signals::a_hangup_or_a_termination_stops_every_command_then_ends_the_app_by_that_signal";
+const NAME: &str = "a_hangup_or_a_termination_stops_every_command_then_ends_the_app_by_that_signal";
 const LEAVE: &str = "PITO_TUI_START_QUIT_APP";
-const LEAVING: &str =
-    "signals::an_app_whose_first_screen_quits_on_its_start_ends_without_waiting_for_input";
+const LEAVING: &str = "an_app_whose_first_screen_quits_on_its_start_ends_without_waiting_for_input";
 const REST: &str = "PITO_TUI_SUSPEND_APP";
-const RESTING: &str =
-    "signals::a_suspend_hands_the_terminal_back_and_a_continue_takes_it_again_focused";
+const RESTING: &str = "a_suspend_hands_the_terminal_back_and_a_continue_takes_it_again_focused";
+
+fn exact(test: &str) -> String {
+    let path = module_path!().split_once("::").map_or("", |(_, rest)| rest);
+    format!("{path}::{test}")
+}
 
 struct Sims(PathBuf);
 
@@ -93,8 +95,9 @@ fn a_hangup_or_a_termination_stops_every_command_then_ends_the_app_by_that_signa
     }
     let exe = std::env::current_exe().unwrap();
     let line = format!(
-        "stty cols 80 rows 24; exec '{}' --exact {NAME} --nocapture",
-        exe.display()
+        "stty cols 80 rows 24; exec '{}' --exact {} --nocapture",
+        exe.display(),
+        exact(NAME)
     );
     for signal in [
         None,
@@ -160,8 +163,9 @@ fn an_app_whose_first_screen_quits_on_its_start_ends_without_waiting_for_input()
     }
     let exe = std::env::current_exe().unwrap();
     let line = format!(
-        "stty cols 80 rows 24; exec '{}' --exact {LEAVING} --nocapture",
-        exe.display()
+        "stty cols 80 rows 24; exec '{}' --exact {} --nocapture",
+        exe.display(),
+        exact(LEAVING)
     );
     let mut script = Command::new("script")
         .args(["-qec", &line, "/dev/null"])
@@ -257,8 +261,9 @@ fn a_suspend_hands_the_terminal_back_and_a_continue_takes_it_again_focused() {
     }
     let exe = std::env::current_exe().unwrap();
     let line = format!(
-        "stty cols 80 rows 24; '{}' --exact {RESTING} --nocapture; exit $?",
-        exe.display()
+        "stty cols 80 rows 24; '{}' --exact {} --nocapture; exit $?",
+        exe.display(),
+        exact(RESTING)
     );
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("suspend");
     let _ = fs::remove_dir_all(&dir);

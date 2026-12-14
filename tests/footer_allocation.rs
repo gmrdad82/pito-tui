@@ -1,4 +1,4 @@
-use crate::counting::counted as allocations;
+use crate::counting::counted;
 use pito_tui::footer::{
     Confirm, ConfirmBar, Footer, Hint, Input, InputBar, Notice, Segment, Styles, Words,
 };
@@ -14,7 +14,7 @@ const DIM: Style = Style::new().add_modifier(Modifier::DIM);
 
 #[test]
 fn drawing_allocates_nothing() {
-    assert!(allocations(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
+    assert!(counted(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
     let styles = Styles::new()
         .accent(ACCENT)
         .muted(DIM)
@@ -44,7 +44,7 @@ fn drawing_allocates_nothing() {
         .iter()
         .map(|&(width, height)| Buffer::empty(Rect::new(0, 0, width, height)))
         .collect();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         let over =
             "The import failed: the file could not be read\nbecause another program holds it";
         for (wrap, open) in [(false, true), (true, true), (false, false), (true, false)] {
@@ -95,5 +95,5 @@ fn drawing_allocates_nothing() {
             }
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
 }

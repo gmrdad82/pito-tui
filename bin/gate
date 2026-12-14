@@ -15,9 +15,14 @@ fast_tests() {
     [ -n "$f" ] || continue
     case "$f" in
       Cargo.toml|Cargo.lock|bin/gate|rust-toolchain*|.cargo/*|build.rs) all=1 ;;
-      tests/main.rs|tests/counting.rs) every=1 ;;
-      tests/*)
-        name=${f#tests/}; name=${name%%/*}; mods+=("${name%.rs}") ;;
+      tests/*/*)
+        name=${f#tests/}; mods+=("${name%%/*}") ;;
+      tests/*.rs)
+        if grep -q "#\[test\]" "$f" 2>/dev/null; then
+          name=${f#tests/}; mods+=("${name%.rs}")
+        else
+          every=1
+        fi ;;
       examples/*)
         name=${f#examples/}; name=${name%%/*}; name=${name%.rs}
         if grep -q "name = \"$name\"" Cargo.toml; then examples+=("$name"); fi ;;
@@ -63,6 +68,24 @@ fast_tests() {
   cargo nextest run --all-features --no-tests=pass "${build[@]}" -E "$expr"
 }
 
+modules() {
+  local f dir name parent
+  while IFS= read -r f; do
+    [ "$f" = tests/main.rs ] && continue
+    if [ "${f##*/}" = mod.rs ]; then
+      dir=${f%/mod.rs}; name=${dir##*/}; dir=${dir%/*}
+    else
+      dir=${f%/*}; name=${f##*/}; name=${name%.rs}
+    fi
+    if [ "$dir" = tests ]; then parent=tests/main.rs; else parent=$dir/mod.rs; fi
+    if ! grep -Eq "^(pub )?mod $name;" "$parent"; then
+      echo "gate: $f is not declared in $parent, so its tests never build"
+      return 1
+    fi
+  done < <(find tests -name '*.rs' | sort)
+}
+
+modules
 cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 if [ "${1:-}" = --fast ]; then

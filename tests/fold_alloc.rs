@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crate::counting::counted as allocations;
+use crate::counting::counted;
 use pito_tui::ratatui::{
     Terminal, backend::TestBackend, buffer::Buffer, layout::Rect, style::Color, style::Style,
 };
@@ -71,14 +71,14 @@ fn a_steady_column_allocates_nothing_per_frame() {
         folds.scroll(4);
         let palette = Palette::new(Color::Cyan);
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        let mut counted = usize::MAX;
+        let mut allocations = usize::MAX;
         for pass in 0..3 {
             terminal
                 .draw(|frame| {
                     let area = frame.area();
                     if pass == 2 {
-                        counted =
-                            allocations(|| folds.draw(frame, area, &palette, &sections, body));
+                        allocations =
+                            counted(|| folds.draw(frame, area, &palette, &sections, body));
                     } else {
                         folds.draw(frame, area, &palette, &sections, body);
                     }
@@ -88,6 +88,6 @@ fn a_steady_column_allocates_nothing_per_frame() {
         assert!(folds.placed()[1].title.is_empty());
         assert!(!folds.placed()[1].body.is_empty());
         assert!(!folds.animating());
-        assert_eq!(counted, 0, "{width}x{height}");
+        assert_eq!(allocations, 0, "{width}x{height}");
     }
 }

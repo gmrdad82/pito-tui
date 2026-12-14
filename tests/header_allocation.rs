@@ -1,4 +1,4 @@
-use crate::counting::counted as allocations;
+use crate::counting::counted;
 use pito_tui::header::{Breadcrumb, Drill, Fact, Group, Header, Nav, NavBar, Section, Styles};
 use ratatui::{
     buffer::Buffer,
@@ -29,7 +29,7 @@ fn nav() -> Nav {
 
 #[test]
 fn drawing_allocates_nothing() {
-    assert!(allocations(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
+    assert!(counted(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
     let nav = nav();
     let styles = Styles::new().accent(ACCENT).muted(DIM).rule(DIM);
     let facts = [
@@ -46,7 +46,7 @@ fn drawing_allocates_nothing() {
         .iter()
         .map(|&(width, height)| Buffer::empty(Rect::new(0, 0, width, height)))
         .collect();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for drill in [Drill::Replace, Drill::Rows] {
             let header = Header::new(&nav)
                 .styles(styles)
@@ -77,5 +77,5 @@ fn drawing_allocates_nothing() {
             }
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
 }

@@ -1,6 +1,6 @@
 use std::{borrow::Cow, cell::Cell as Counter, fmt::Write, sync::Arc};
 
-use crate::counting::{counted as allocations, so_far};
+use crate::counting::{counted, so_far};
 use pito_tui::list::{
     Bar, Cell, Column, Count, Key, Keys, List, ListView, Mark, Paging, Part, Place, Row, Source,
     Step, Styles,
@@ -17,7 +17,7 @@ const DIM: Style = Style::new().add_modifier(Modifier::DIM);
 
 #[test]
 fn drawing_allocates_nothing() {
-    assert!(allocations(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
+    assert!(counted(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
     let styles = Styles::new().selected(ACCENT).faint(DIM);
     let columns = [
         Column::new("Name", 8, 14).pinned(),
@@ -50,7 +50,7 @@ fn drawing_allocates_nothing() {
         .iter()
         .map(|&(width, height)| Buffer::empty(Rect::new(0, 0, width, height)))
         .collect();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for round in 0..30usize {
             for buffer in &mut buffers {
                 let area = buffer.area;
@@ -76,9 +76,9 @@ fn drawing_allocates_nothing() {
             assert_ne!(list.key(key), Step::Open(0));
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
     let mut empty = List::new();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for buffer in &mut buffers {
             let area = buffer.area;
             ListView::new(&mut empty, &columns)
@@ -88,7 +88,7 @@ fn drawing_allocates_nothing() {
                 .render(area, buffer);
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn a_base_and_right_columns_allocate_nothing() {
         .iter()
         .map(|&(width, height)| Buffer::empty(Rect::new(0, 0, width, height)))
         .collect();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for round in 0..30usize {
             for buffer in &mut buffers {
                 let area = buffer.area;
@@ -132,7 +132,7 @@ fn a_base_and_right_columns_allocate_nothing() {
             list.key(Key::PageDown);
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
 }
 
 fn grouped(n: usize) -> Row {
@@ -201,7 +201,7 @@ fn sections_parts_rest_cells_a_flex_column_and_view_paging_allocate_nothing() {
         .paging(Paging::View)
         .with_rows((0..600).map(grouped));
     let mut buffers = sizes();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for round in 0..60usize {
             for buffer in &mut buffers {
                 let area = buffer.area;
@@ -218,7 +218,7 @@ fn sections_parts_rest_cells_a_flex_column_and_view_paging_allocate_nothing() {
             }
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
 }
 
 struct Lazy {
@@ -254,7 +254,7 @@ fn a_lazy_list_allocates_only_what_its_rows_do() {
     })
     .keys(Keys::VIM);
     let mut buffers = sizes();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for round in 0..60usize {
             for buffer in &mut buffers {
                 let area = buffer.area;
@@ -268,7 +268,7 @@ fn a_lazy_list_allocates_only_what_its_rows_do() {
     });
     let own = list.source().own.get();
     assert!(own > 0);
-    assert_eq!(counted, own);
+    assert_eq!(allocations, own);
     assert!(list.source().built.get() < 60 * 100);
 }
 
@@ -285,7 +285,7 @@ fn a_lazy_list_with_fitted_columns_allocates_only_what_its_rows_do() {
         .selected(Style::new().add_modifier(Modifier::BOLD))
         .cursor(ACCENT)
         .keep_colours(true);
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for round in 0..60usize {
             for buffer in &mut buffers {
                 let area = buffer.area;
@@ -301,7 +301,7 @@ fn a_lazy_list_with_fitted_columns_allocates_only_what_its_rows_do() {
     });
     let own = list.source().own.get();
     assert!(own > 0);
-    assert_eq!(counted, own);
+    assert_eq!(allocations, own);
     assert!(list.source().built.get() < 60 * 200);
 }
 
@@ -318,7 +318,7 @@ fn a_shared_row_vector_handed_over_every_frame_with_a_scrollbar_and_a_count_allo
     }
     let bars = [Bar::LINE, Bar::new(" ", "█")];
     let places = [Place::Line, Place::Foot];
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for round in 0..60usize {
             list.set_source(Arc::clone(&rows));
             let count = Count::new("–", " of ").group(",").place(places[round % 2]);
@@ -336,7 +336,7 @@ fn a_shared_row_vector_handed_over_every_frame_with_a_scrollbar_and_a_count_allo
             std::hint::black_box(list.key(KEYS[round % KEYS.len()]));
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
 }
 
 const MARKS: [&str; 6] = ["⧗", "✓", "10", "9", "100", ""];
@@ -419,17 +419,17 @@ fn a_frame_that_rewrites_and_restyles_cells_and_marks_and_draws_a_range_header_s
     let mut list = List::new().keys(Keys::VIM).with_rows((0..600).map(grouped));
     let mut buffers = sizes();
     let mut number = String::with_capacity(64);
-    let cold = allocations(|| {
+    let cold = counted(|| {
         for round in 0..90 {
             rewrite_and_draw(&mut list, &mut buffers, &mut number, round);
         }
     });
     assert!(cold > 0);
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         for round in 0..90 {
             rewrite_and_draw(&mut list, &mut buffers, &mut number, round);
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
     assert_eq!(list.len(), 600);
 }
