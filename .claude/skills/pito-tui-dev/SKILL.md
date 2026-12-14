@@ -1,6 +1,6 @@
 ---
 name: pito-tui-dev
-description: "Develop pito-tui itself: the shared Rust TUI shell crate (header, footer, hourglass, list, keys, select, terminal guard, paced loop, headless dumps). Use for any change in this repo: src/, tests/, examples/, render/, docs/pages/, README.md, CHANGELOG.md, Cargo.toml, a pito-tui release or tag, or a Dispatch piece for pito-tui. Triggers: pito-tui repo, pito_tui, bin/gate, bin/gate --fast, the quick check, bin/docs-bundle, bin/link-skill, bin/header-shots, bin/marks, src/shell.rs, src/term.rs, src/screen.rs, tests/<module>, the *_allocation tests, .public-allow, docs-vX.Y.Z.tar.gz, a new pito-tui version. Excludes using pito-tui to build an app: that is the shipped user skill, skills/pito-tui in this repo, installed as pito-tui."
+description: "Develop pito-tui itself: the shared Rust TUI shell crate (header, footer, hourglass, list, keys, select, terminal guard, paced loop, headless dumps). Use for any change in this repo: src/, tests/, examples/, render/, docs/pages/, README.md, CHANGELOG.md, Cargo.toml, a pito-tui release or tag, or a Dispatch piece for pito-tui. Triggers: pito-tui repo, pito_tui, bin/gate, bin/gate --fast, the quick check, .config/tests.toml, bin/docs-bundle, bin/link-skill, bin/header-shots, bin/marks, src/shell.rs, src/term.rs, src/screen.rs, tests/<module>, the *_allocation tests, .public-allow, docs-vX.Y.Z.tar.gz, a new pito-tui version. Excludes using pito-tui to build an app: that is the shipped user skill, skills/pito-tui in this repo, installed as pito-tui."
 ---
 
 # pito-tui-dev
@@ -10,8 +10,9 @@ description: "Develop pito-tui itself: the shared Rust TUI shell crate (header, 
 This supersedes every other line in this skill about tests, gates, goldens or proofs.
 
 - Write in big chunks: a whole module or a whole shader at a time. Between chunks, only format and check that it compiles; never run tests or renders after each edit or tool call: Rust builds are slow and a test per step wastes them.
-- At the end, run the tests of what changed and the tests that prove each ask was delivered, fix what failed in one batch, and run the quick check once before merging.
-- The full suite, GPU suites, goldens and media re-renders run once, in the release steps, never while working or at merge.
+- At the end, run the tests of what changed and the tests that prove each ask was delivered, fix what failed in one batch, and run `testroid check quick` once before merging.
+- The full suite (`testroid check full`), goldens and media re-renders run once, in the release steps, never while working or at merge. After a failure, `testroid check failed` reruns only what failed.
+- `.config/tests.toml` holds this repo's test facts (only its quiet paths: pito-tui has no one-process, GPU or window suite, no pfx set, no opt overrides and no features). `bin/gate` stays the public check anyone can run; sessions run `testroid check` instead.
 - Stills, clips and looks render from an optimized build, never a debug one.
 - **Tests once, rerun only what failed:** a merge or a release runs the full suite once. Fix what fails, rerun only the failed tests (plus the tests of the files the fix touched) until they pass, then ship. Never run the whole suite again for the same merge or release. A failure that is only in the tests (it passes alone, a flaky timing check, a busy machine) never holds a build, merge, release or deploy: ship, and fix the test right after. Only a real product break (it does not build, a proof fails, a test fails alone too) holds a release, and then only the failed step reruns.
 
@@ -43,7 +44,7 @@ Read the matching in-repo doc before changing the area:
 
 ## Critical rules
 
-- **Rules live in `AGENTS.md`.** Its Speed section outranks any brief or plan: while working write in big chunks with only fmt and a compile check between them, then the tests of what changed and the quick check once before merging; no full suite, no GPU or heavy tests, no re-rendered goldens or media unless the maintainer asks. A release runs the full gate (Release steps).
+- **Rules live in `AGENTS.md`.** Its Speed section outranks any brief or plan: while working write in big chunks with only fmt and a compile check between them, then the tests of what changed and the quick check once before merging; no full suite, no GPU or heavy tests, no re-rendered goldens or media unless the maintainer asks. A release runs `testroid check full` (Release steps).
 - **Never open the TUI on a desktop session.** Draw it headless (`--dump WxH`, `Tui::shot`, `--bench`). Anything that can crash runs under `prlimit --core=1:1 -- timeout <secs>`.
 - **Generic building blocks only, no words of the shell's own, drawing reads the loop's moment.** An app's gap enters already rewritten as a general primitive (`AGENTS.md`).
 - **A steady frame allocates nothing.** The `tests/*_allocation.rs` fail on a new allocation in a draw path.
@@ -56,8 +57,10 @@ Read the matching in-repo doc before changing the area:
 
 | Command | What it does |
 | --- | --- |
-| `bin/gate --fast` | the quick check: `cargo fmt --check`, clippy with all features and `-D warnings`, then nextest builds only the targets it needs (`--lib`, `--test tests`, `--example`) and runs only the tests for what changed against local `main` (the touched test modules by name, `kind(lib)` when `src/` changed, all of `tests` when `tests/main.rs` or `tests/counting.rs` changed, everything when `Cargo.toml`, `Cargo.lock` or `bin/gate` changed, none when nothing testable changed); no doctests |
-| `bin/gate` | the full check: fmt, clippy, every nextest test, the doctests (`cargo test --doc`, only here) and `cargo build --release --example demo`; at a release (Release steps) or when the maintainer asks, and macOS takes `--fast` only |
+| `testroid check quick` | the quick check before a merge |
+| `testroid check full` | the release's run, once per release |
+| `testroid check failed` | reruns only what failed in the last check, plus the tests of the files changed since |
+| `bin/gate [--fast]` | the public check for anyone without the runner, and macOS's (`--fast`); sessions here use `testroid check` |
 | `cargo fmt`, `cargo clippy --all-targets --all-features -- -D warnings` | format and lint what you changed |
 | `cargo nextest run --all-features --test tests -E 'test(/^quit::/)'` | one test file's tests by its module (`--lib -E 'kind(lib)'` for the inline unit tests); `cargo nextest --help` |
 | `cargo test --all-features --doc` | the doctests: README, each module's `README.md` and the pages `src/` includes; the full check runs them |
@@ -79,9 +82,9 @@ The scripts in `bin/` have no `--help`; read them. Each other tool's `--help` is
 
 ## Release steps
 
-Run from the main checkout, on `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait bin/gate >tmp/release/gate.log 2>&1; echo $? >tmp/release/gate.exit`. A release starts from the signed tag a merge made and makes no version commit or tag of its own. A step that fails is fixed and rerun within the release: the fix merges into `main` with its own patch bump and tag, and the steps run again from the first on that tag; a test, allocation check or golden is never loosened to make it pass.
+Run from the main checkout, on `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait testroid check full >tmp/release/check.log 2>&1; echo $? >tmp/release/check.exit`. A release starts from the signed tag a merge made and makes no version commit or tag of its own. A step that fails is fixed and rerun within the release: the fix merges into `main` with its own patch bump and tag, and the steps run again from the first on that tag; a test, allocation check or golden is never loosened to make it pass.
 
-1. **Full test suite and lint:** `bin/gate` under `setsid --wait`: `cargo fmt --check`, clippy with all features and `-D warnings`, every nextest test (the `_allocation` tests included), the doctests and `cargo build --release --example demo`, ending `full gate: green`. pito-tui has no GPU suite and no proofs.
+1. **Full test suite and lint:** `testroid check full` under `setsid --wait`, then `cargo test --all-features --doc` and `cargo build --release --example demo` (the runner does not yet see the doctests that `src/` pulls in with `include_str!`). pito-tui has no GPU suite and no proofs.
 2. **Start from the tag:** the version commit and the signed tag `vX.Y.Z` already exist from the merge (`docs/pages/install.md` takes `{{tag}}`); HEAD is at that tag.
 3. **Push:** `git push origin main vX.Y.Z`.
 4. **Release and upload:** `bin/docs-bundle vX.Y.Z` (packs `tmp/docs-vX.Y.Z.tar.gz`), the changelog entry into `tmp/release/notes.md`, then `gh release create vX.Y.Z --verify-tag --title "pito-tui X.Y.Z" --notes-file tmp/release/notes.md tmp/docs-vX.Y.Z.tar.gz`; then the announce step `AGENTS.md` names.
@@ -90,15 +93,14 @@ Run from the main checkout, on `main`, each step in the foreground until it exit
 
 ## Known pitfalls
 
-- The quick check diffs against local `main` and counts untracked files that are not ignored: run it on the branch before the merge, after which it sees nothing changed.
-- A `src/` file with no matching test target and no inline `#[cfg(test)]`, or any change to `src/lib.rs`, makes the quick check run every test.
+- The quick check diffs against local `main`: run it on the branch before the merge, after which it sees nothing changed.
 - Rust fences are compiled as doctests in `README.md`, each module's `README.md`, `docs/pages/install.md` and `docs/pages/list/`; a line starting `# ` in a fence is hidden, and `bin/docs-bundle` strips it from the pages.
 - A docs page needs `title`, `description` and `sidebar.order` frontmatter, links other pages by URL (`../loading/`), images by file, and other repos only as `https://docs.pitomd.com/<repo>/`.
 - A change to what the code does updates its page in `docs/pages/` in the same commit.
 
 ## Decision framework
 
-1. **A fix or feature in a module** → `src/<module>/`, its tests in `tests/<module>/` (plus the `_allocation` test if it draws), its page, `CHANGELOG.md`, then `bin/gate --fast`.
+1. **A fix or feature in a module** → `src/<module>/`, its tests in `tests/<module>/` (plus the `_allocation` test if it draws), its page, `CHANGELOG.md`, then `testroid check quick`.
 2. **An app asks for something** → rewrite it as a general container, slot, overlay, indicator, band, prompt or key route first; if it cannot be general, it does not belong here.
 3. **The terminal guard or loop** (`src/term.rs`, `src/shell.rs`) → the terminal must always be given back, on quit, error, panic and `restore()` from any thread; cover it in `tests/shell.rs`, `tests/signals.rs`, `tests/quit.rs` and read the README's "A terminal that is always given back".
 4. **Docs only** → edit the page; `cargo test --all-features --doc` runs its Rust fences, `bin/docs-bundle` checks the links when pages or images moved.
