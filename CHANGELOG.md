@@ -4,6 +4,12 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## v3.0.6 — 2026-12-14
+
+### Changed
+
+- The tests build as one test binary on the dev profile, and `bin/gate --fast` builds only the targets it runs and leaves the doctests to the full check. Nothing changes for an app.
+
 ## v3.0.5 — 2026-12-10
 
 ### Removed
