@@ -1,4 +1,4 @@
-use crate::common::{STYLES, draw, nav, show, widest};
+use super::common::{STYLES, draw, nav, show, widest};
 use pito_tui::header::{Breadcrumb, Drill, Fact, Group, Header, Key, Nav, Place, Section, Step};
 use ratatui::{
     layout::Rect,

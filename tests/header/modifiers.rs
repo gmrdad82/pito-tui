@@ -1,4 +1,4 @@
-use crate::common::nav;
+use super::common::nav;
 use pito_tui::header::{Breadcrumb, Drill, Fact, Header, Nav, Styles};
 use ratatui::{
     buffer::Buffer,

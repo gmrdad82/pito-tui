@@ -24,8 +24,8 @@ Open work is cards on the shared P99 board of the open-source repos (space pito,
 ## Layout
 
 - `src/`: the shell (`shell.rs` the `Tui` and loop, `term.rs` the terminal guard and `restore`, `screen.rs` `Screen` and `Cx`, `layer.rs` modals, takeovers and toasts, `activity.rs`, `log.rs`, `pick.rs`, `fold.rs`, `palette.rs`, `words.rs`, `select.rs`, and `dump.rs`, `headless.rs`, `capture.rs` for headless runs) and one folder per module: `header/`, `footer/`, `hourglass/`, `list/`, `keys/`.
-- `tests/`: one target per top-level file (`shell.rs`, `quit.rs`, `layers.rs`, ...) and per module folder (`header/`, `footer/`, `hourglass/`, `keys/`, `list/`, `select/`, each with a `main.rs`). `tests/<module>_allocation.rs` proves a steady frame allocates nothing. Unit tests sit inline under `#[cfg(test)]`.
-- `examples/`: `demo.rs` is the fuller starting point and wires the headless flags; each module has its `<module>_demo`, `_gallery`, `_bench` or `_fit` examples. Only `list_demo` is declared a test target in `Cargo.toml`.
+- `tests/`: one integration test binary, `tests` (`autotests = false` in `Cargo.toml`): `tests/main.rs` holds one `mod` per top-level file (`shell.rs`, `quit.rs`, `layers.rs`, ...) and per module folder (`header/`, `footer/`, `hourglass/`, `keys/`, `list/`, `select/`, each with a `mod.rs`), so a test's name starts with its file, `quit::…` or `list::clip::…`. A new test file gets its `mod` line in `tests/main.rs`. `tests/counting.rs` is the binary's one counting allocator (`counted`, `so_far`); `tests/<module>_allocation.rs` use it to prove a steady frame allocates nothing. Unit tests sit inline under `#[cfg(test)]`. Tests build in the dev profile: pito-tui at opt-level 1, its dependencies at 3.
+- `examples/`: `demo.rs` is the fuller starting point and wires the headless flags; each module has its `<module>_demo`, `_gallery`, `_bench` or `_fit` examples. Only `demo` and `list_demo` are declared test targets in `Cargo.toml`.
 - `render/`: `prec` recipes, `render/terminal.toml` with `render/terminal/*.tape` for the demo and `render/<module>/render/` for each module.
 - `docs/pages/<module>/` and the shared pages are this crate's section of docs.pitomd.com, `docs/images/<module>/` their media. `docs/changelogs/` keeps the changelogs of the crates folded in; new entries go in `CHANGELOG.md`.
 - `skills/pito-tui/` is the shipped user skill for app builders; `.claude/skills/pito-tui-dev/` is this one.
@@ -56,11 +56,11 @@ Read the matching in-repo doc before changing the area:
 
 | Command | What it does |
 | --- | --- |
-| `bin/gate --fast` | the quick check: `cargo fmt --check`, clippy with all features and `-D warnings`, then only the tests for what changed against local `main` (touched test targets and modules, doctests when `src/`, `README.md` or `docs/pages/` changed, everything when `Cargo.toml`, `Cargo.lock` or `bin/gate` changed, none when nothing testable changed) |
-| `bin/gate` | the full check: fmt, clippy, every nextest test, doctests and `cargo build --release --example demo`; at a release (Release steps) or when the maintainer asks, and macOS takes `--fast` only |
+| `bin/gate --fast` | the quick check: `cargo fmt --check`, clippy with all features and `-D warnings`, then nextest builds only the targets it needs (`--lib`, `--test tests`, `--example`) and runs only the tests for what changed against local `main` (the touched test modules by name, `kind(lib)` when `src/` changed, all of `tests` when `tests/main.rs` or `tests/counting.rs` changed, everything when `Cargo.toml`, `Cargo.lock` or `bin/gate` changed, none when nothing testable changed); no doctests |
+| `bin/gate` | the full check: fmt, clippy, every nextest test, the doctests (`cargo test --doc`, only here) and `cargo build --release --example demo`; at a release (Release steps) or when the maintainer asks, and macOS takes `--fast` only |
 | `cargo fmt`, `cargo clippy --all-targets --all-features -- -D warnings` | format and lint what you changed |
-| `cargo nextest run --all-features -E 'binary(quit)'` | one test target by name (`kind(lib)` for the inline unit tests); `cargo nextest --help` |
-| `cargo test --all-features --doc` | the doctests: README, each module's `README.md` and the pages `src/` includes |
+| `cargo nextest run --all-features --test tests -E 'test(/^quit::/)'` | one test file's tests by its module (`--lib -E 'kind(lib)'` for the inline unit tests); `cargo nextest --help` |
+| `cargo test --all-features --doc` | the doctests: README, each module's `README.md` and the pages `src/` includes; the full check runs them |
 | `cargo run --example demo -- --dump 72x14 --keys "tab"` | one headless frame after keys; also `--ansi`, `--loading`, `--at MS`, `--bench N`, `--capture DIR`, `--compare DIR` |
 | `bin/docs-bundle [vX.Y.Z]` | stages the pages, images, changelogs and rustdoc API, checks links, frontmatter and local paths, packs `tmp/docs-vX.Y.Z.tar.gz`; the tag must match `Cargo.toml`'s version |
 | `bin/link-skill [--uninstall]` | links `skills/pito-tui` into the agent skill folders under `$HOME` (`bin/link-skill.ps1` on Windows); run only when asked |
@@ -72,7 +72,7 @@ The scripts in `bin/` have no `--help`; read them. Each other tool's `--help` is
 
 ## How work goes
 
-- Small changes go straight onto `main`. A Dispatch piece runs in its own git worktree on a `dispatch/<slug>` branch: commit there, run the quick check on the final commit, then merge the branch into `main` locally from the main checkout. Every merge bumps the patch version in that merge (`Cargo.toml`, `Cargo.lock` through `cargo build`, the two `--tag vX.Y.Z` install lines in `README.md`, and a `## vX.Y.Z — YYYY-MM-DD` section at the top of `CHANGELOG.md`; `cargo test --all-features --doc`), committed signed and staged by name, and makes the signed tag `git tag -s vX.Y.Z -m "pito-tui X.Y.Z"` on it. A merge does not push; a release does (Release steps).
+- Small changes go straight onto `main`. A Dispatch piece runs in its own git worktree on a `dispatch/<slug>` branch: commit there, run the quick check on the final commit, then merge the branch into `main` locally from the main checkout. Every merge bumps the patch version in that merge (`Cargo.toml`, `Cargo.lock` through `cargo build`, the two `--tag vX.Y.Z` install lines in `README.md`, and a `## vX.Y.Z — YYYY-MM-DD` section at the top of `CHANGELOG.md`), committed signed and staged by name, and makes the signed tag `git tag -s vX.Y.Z -m "pito-tui X.Y.Z"` on it. A merge does not push; a release does (Release steps).
 - Commit subjects say what changed for the user in a plain sentence (`git log` shows the voice); a merge's version commit reads `pito-tui X.Y.Z: <what it brings>`.
 - Before a run that builds in a fresh worktree (no `target/`, so every dependency compiles), glance at `free -h`.
 - Semver as `CHANGELOG.md` states it: only a first-number change may break an app, the middle adds, the last fixes.
@@ -101,7 +101,7 @@ Run from the main checkout, on `main`, each step in the foreground until it exit
 1. **A fix or feature in a module** → `src/<module>/`, its tests in `tests/<module>/` (plus the `_allocation` test if it draws), its page, `CHANGELOG.md`, then `bin/gate --fast`.
 2. **An app asks for something** → rewrite it as a general container, slot, overlay, indicator, band, prompt or key route first; if it cannot be general, it does not belong here.
 3. **The terminal guard or loop** (`src/term.rs`, `src/shell.rs`) → the terminal must always be given back, on quit, error, panic and `restore()` from any thread; cover it in `tests/shell.rs`, `tests/signals.rs`, `tests/quit.rs` and read the README's "A terminal that is always given back".
-4. **Docs only** → edit the page; `bin/gate --fast` runs the doctests, `bin/docs-bundle` checks the links when pages or images moved.
+4. **Docs only** → edit the page; `cargo test --all-features --doc` runs its Rust fences, `bin/docs-bundle` checks the links when pages or images moved.
 5. **The shipped user skill** (`skills/pito-tui/`) → it rides the next version inside the docs bundle; keep it about using pito-tui, never about developing it.
 6. **Media or goldens** → leave them unless the maintainer asks; then `bin/header-shots` for the header, the module's `render/` recipe for the rest.
 7. **A bug that breaks users now** → a fix merged at once with its patch bump and tag; it reaches users with the next release, not more gates.

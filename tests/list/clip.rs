@@ -1,4 +1,4 @@
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Column, List, ListView, Mark, Row, Styles};
 use ratatui::{
     buffer::{Buffer, Cell},

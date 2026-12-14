@@ -7,6 +7,7 @@ description = "The app shell for PITO MD terminal apps: one crate with its own h
 license = "MIT"
 repository = "https://github.com/gmrdad82/pito-tui"
 publish = false
+autotests = false
 
 [lib]
 name = "pito_tui"
@@ -22,6 +23,10 @@ unicode-width = "0.2"
 rustix = { version = "1.1", features = ["process"] }
 signal-hook = "0.3.18"
 
+[[test]]
+name = "tests"
+path = "tests/main.rs"
+
 [[example]]
 name = "demo"
 test = true
@@ -29,3 +34,9 @@ test = true
 [[example]]
 name = "list_demo"
 test = true
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

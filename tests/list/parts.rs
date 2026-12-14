@@ -1,4 +1,4 @@
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Cell, Column, List, Part, Row};
 
 const TWO: [Column<'static>; 2] = [Column::new("Name", 8, 8), Column::new("Note", 4, 0)];

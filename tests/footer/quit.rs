@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use crate::common::{STYLES, draw, show};
+use super::common::{STYLES, draw, show};
 use pito_tui::footer::{
     Confirm, ConfirmKeys, Footer, Guard, Hint, Key, Mode, Notice, QuitGuard, WINDOW, Words,
 };

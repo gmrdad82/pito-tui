@@ -1,4 +1,4 @@
-use crate::common::nav;
+use super::common::nav;
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers as M};
 use pito_tui::header::{Action, Key, Place, Step};
 

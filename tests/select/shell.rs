@@ -3,7 +3,7 @@ use std::time::Duration;
 use pito_tui::crossterm::event::{MouseButton, MouseEventKind};
 use pito_tui::{COPY_MAX, Words, dump};
 
-use crate::common::{
+use super::common::{
     Probe, SIZE, Sent, Sink, app, ch, down, drag, ends, heard, keyed, mouse, plain, reversed,
     shifted, spot, sweep, up,
 };

@@ -3,7 +3,7 @@ use std::time::Duration;
 use pito_tui::Tui;
 use pito_tui::dump;
 
-use crate::common::{KEYS, ch, keyed};
+use super::common::{KEYS, ch, keyed};
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (200, 60)];
 

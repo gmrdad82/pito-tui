@@ -1,4 +1,4 @@
-use crate::common::{STYLES, draw, show, widest};
+use super::common::{STYLES, draw, show, widest};
 use pito_tui::footer::{Footer, Help, Hint, Key, Notice, Segment, Styles, Tone};
 use ratatui::style::{Color, Style};
 

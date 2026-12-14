@@ -1,4 +1,4 @@
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Cell, Column, Key, List, Mark, Part, Row, Step};
 use ratatui::{
     layout::Rect,

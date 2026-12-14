@@ -63,5 +63,5 @@ through a global allocator while 200 frames are drawn at six sizes, and holds
 the count at zero; it runs in the gate. From a clone of pito-tui:
 
 ```sh
-cargo test --test hourglass_allocation
+cargo nextest run --test tests -E 'test(/^hourglass_allocation::/)'
 ```

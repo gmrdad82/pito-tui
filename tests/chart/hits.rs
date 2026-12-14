@@ -2,7 +2,7 @@ use pito_tui::chart::{AreaChart, BarChart, Group, LineChart, Series, Tile, Treem
 use pito_tui::ratatui::layout::Rect;
 use pito_tui::ratatui::style::Color;
 
-use crate::{palette, wave};
+use super::{palette, wave};
 
 #[test]
 fn a_line_chart_finds_the_reading_under_a_column() {

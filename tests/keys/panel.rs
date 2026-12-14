@@ -5,7 +5,7 @@ use pito_tui::Palette;
 use pito_tui::keys::{Chord, Key, Keymap, Mode, Now, Outcome, Panel, Words, bind};
 use pito_tui::ratatui::{buffer::Buffer, layout::Rect, style::Color};
 
-use crate::common::{Act, BIG, KEYS, RAIL};
+use super::common::{Act, BIG, KEYS, RAIL};
 
 const ALPHA: Mode = Mode("alpha");
 const TITLE: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn";

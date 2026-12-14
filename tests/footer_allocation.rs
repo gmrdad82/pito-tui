@@ -1,8 +1,4 @@
-use std::{
-    alloc::{GlobalAlloc, Layout, System},
-    cell::Cell,
-};
-
+use crate::counting::counted;
 use pito_tui::footer::{
     Confirm, ConfirmBar, Footer, Hint, Input, InputBar, Notice, Segment, Styles, Words,
 };
@@ -13,52 +9,12 @@ use ratatui::{
     widgets::Widget,
 };
 
-struct Counting;
-
-thread_local! {
-    static COUNTING: Cell<bool> = const { Cell::new(false) };
-    static COUNT: Cell<usize> = const { Cell::new(0) };
-}
-
-fn note() {
-    if COUNTING.with(Cell::get) {
-        COUNT.with(|count| count.set(count.get() + 1));
-    }
-}
-
-unsafe impl GlobalAlloc for Counting {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        note();
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        unsafe { System.dealloc(ptr, layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        note();
-        unsafe { System.realloc(ptr, layout, size) }
-    }
-}
-
-#[global_allocator]
-static ALLOCATOR: Counting = Counting;
-
-fn allocations(work: impl FnOnce()) -> usize {
-    COUNT.with(|count| count.set(0));
-    COUNTING.with(|counting| counting.set(true));
-    work();
-    COUNTING.with(|counting| counting.set(false));
-    COUNT.with(Cell::get)
-}
-
 const ACCENT: Style = Style::new().fg(Color::Magenta);
 const DIM: Style = Style::new().add_modifier(Modifier::DIM);
 
 #[test]
 fn drawing_allocates_nothing() {
-    assert!(allocations(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
+    assert!(counted(|| drop(std::hint::black_box(Vec::<u8>::with_capacity(8)))) > 0);
     let styles = Styles::new()
         .accent(ACCENT)
         .muted(DIM)
@@ -88,7 +44,7 @@ fn drawing_allocates_nothing() {
         .iter()
         .map(|&(width, height)| Buffer::empty(Rect::new(0, 0, width, height)))
         .collect();
-    let counted = allocations(|| {
+    let allocations = counted(|| {
         let over =
             "The import failed: the file could not be read\nbecause another program holds it";
         for (wrap, open) in [(false, true), (true, true), (false, false), (true, false)] {
@@ -139,5 +95,5 @@ fn drawing_allocates_nothing() {
             }
         }
     });
-    assert_eq!(counted, 0);
+    assert_eq!(allocations, 0);
 }

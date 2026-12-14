@@ -5,7 +5,7 @@ use pito_tui::ratatui::style::Color;
 
 type Draw<'a> = Box<dyn Fn(&mut Buffer, Rect) + 'a>;
 
-use crate::{blocks, braille, cells, palette, shot};
+use super::{blocks, braille, cells, palette, shot};
 
 fn column_has(lines: &[String], x: usize, test: impl Fn(char) -> bool) -> bool {
     lines

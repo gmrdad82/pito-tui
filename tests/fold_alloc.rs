@@ -1,54 +1,10 @@
-use std::alloc::{GlobalAlloc, Layout, System};
 use std::borrow::Cow;
-use std::cell::Cell;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::counting::counted;
 use pito_tui::ratatui::{
     Terminal, backend::TestBackend, buffer::Buffer, layout::Rect, style::Color, style::Style,
 };
 use pito_tui::{Fold, FoldState, Folds, Palette, Span};
-
-struct Counting;
-
-static COUNT: AtomicUsize = AtomicUsize::new(0);
-
-thread_local! {
-    static ON: Cell<bool> = const { Cell::new(false) };
-}
-
-fn counting() -> bool {
-    ON.try_with(Cell::get).unwrap_or(false)
-}
-
-unsafe impl GlobalAlloc for Counting {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if counting() {
-            COUNT.fetch_add(1, Ordering::Relaxed);
-        }
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        if counting() {
-            COUNT.fetch_add(1, Ordering::Relaxed);
-        }
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        if counting() {
-            COUNT.fetch_add(1, Ordering::Relaxed);
-        }
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        unsafe { System.dealloc(ptr, layout) }
-    }
-}
-
-#[global_allocator]
-static ALLOCATOR: Counting = Counting;
 
 const LINES: [&str; 4] = [
     "a steady line of text",
@@ -115,17 +71,14 @@ fn a_steady_column_allocates_nothing_per_frame() {
         folds.scroll(4);
         let palette = Palette::new(Color::Cyan);
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        let mut counted = usize::MAX;
+        let mut allocations = usize::MAX;
         for pass in 0..3 {
             terminal
                 .draw(|frame| {
                     let area = frame.area();
                     if pass == 2 {
-                        COUNT.store(0, Ordering::Relaxed);
-                        ON.with(|on| on.set(true));
-                        folds.draw(frame, area, &palette, &sections, body);
-                        ON.with(|on| on.set(false));
-                        counted = COUNT.load(Ordering::Relaxed);
+                        allocations =
+                            counted(|| folds.draw(frame, area, &palette, &sections, body));
                     } else {
                         folds.draw(frame, area, &palette, &sections, body);
                     }
@@ -135,6 +88,6 @@ fn a_steady_column_allocates_nothing_per_frame() {
         assert!(folds.placed()[1].title.is_empty());
         assert!(!folds.placed()[1].body.is_empty());
         assert!(!folds.animating());
-        assert_eq!(counted, 0, "{width}x{height}");
+        assert_eq!(allocations, 0, "{width}x{height}");
     }
 }

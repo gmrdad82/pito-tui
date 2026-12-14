@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crate::common::*;
+use super::common::*;
 use pito_tui::list::{Column, Key, List, ListView, Mark, Part, Row, Source, Step};
 use ratatui::{buffer::Buffer, layout::Rect, style::Color, widgets::Widget};
 

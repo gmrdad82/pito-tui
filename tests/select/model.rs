@@ -6,7 +6,7 @@ use pito_tui::ratatui::{
 };
 use pito_tui::select::{Fed, Selection};
 
-use crate::common::{down, drag, mouse, reversed, shifted, up};
+use super::common::{down, drag, mouse, reversed, shifted, up};
 
 fn swept(from: (u16, u16), to: (u16, u16)) -> Selection {
     let mut selection = Selection::new();
