@@ -37,7 +37,7 @@ With Rust installed, the same lines work on Linux, macOS and Windows:
 ```sh
 cargo new hello
 cd hello
-cargo add pito-tui --git https://github.com/gmrdad82/pito-tui --tag v3.0.6
+cargo add pito-tui --git https://github.com/gmrdad82/pito-tui --tag v3.0.7
 ```
 
 or by hand in `Cargo.toml`:

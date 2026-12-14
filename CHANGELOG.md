@@ -4,6 +4,12 @@ Every release of pito-tui, newest first. Versions follow [Semantic
 Versioning](https://semver.org/): from 1.0.0 on, only a change in the first
 number may break an app; the middle number adds, the last one fixes.
 
+## v3.0.7 — 2026-12-14
+
+### Changed
+
+- The repo's test facts, the paths whose change alone runs no tests, sit in `.config/tests.toml`. Nothing changes for an app.
+
 ## v3.0.6 — 2026-12-14
 
 ### Changed
