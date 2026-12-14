@@ -1,0 +1,11 @@
+quiet_paths = [
+  "*.md",
+  "LICENSE",
+  ".gitignore",
+  ".public-allow",
+  ".claude/**",
+  "bin/**",
+  "docs/**",
+  "render/**",
+  "skills/**",
+]
